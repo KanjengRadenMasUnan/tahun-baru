@@ -1,0 +1,137 @@
+/* ControlsBar component styles */
+
+.controls-bar {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.controls-group {
+  display: flex;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px) saturate(1.2);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  border: 1px solid var(--glass-border);
+  border-radius: 30px;
+  box-shadow: var(--glass-shadow);
+}
+
+.control-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  pointer-events: auto;
+}
+
+.control-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--border-hover);
+  transform: translateY(-1px);
+}
+
+.control-btn:active {
+  transform: translateY(0);
+}
+
+.control-btn--burst {
+  background: linear-gradient(135deg, var(--accent-gold), var(--accent-cyan));
+  border-color: transparent;
+  color: #040714;
+}
+
+.control-btn--burst:hover {
+  filter: brightness(1.1);
+}
+
+.control-btn--pause {
+  min-width: 44px;
+  padding: 10px;
+  justify-content: center;
+}
+
+.control-btn--audio {
+  min-width: 44px;
+  padding: 10px;
+  justify-content: center;
+}
+
+.control-btn--audio-off {
+  opacity: 0.6;
+}
+
+.control-btn--audio-on {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.4);
+  color: var(--accent-cyan);
+}
+
+.control-icon {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.control-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Responsive */
+@media (max-width: 480px) {
+  .controls-bar {
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: auto;
+    max-width: 95%;
+  }
+
+  .controls-group {
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 28px;
+  }
+
+  .control-btn {
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+
+  .control-btn--burst .control-label {
+    display: none;
+  }
+
+  .control-btn--burst {
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  .control-icon {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .control-btn {
+    transition: none;
+  }
+}
