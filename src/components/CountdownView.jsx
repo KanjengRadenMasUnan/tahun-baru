@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { getTimeLeft } from '../utils/datePhase.js';
 import './CountdownView.css';
@@ -16,38 +16,38 @@ function CountdownView({
   onSkipToCelebration,
 }) {
   const [time, setTime] = useState(() => getTimeLeft(targetMs));
-  const intervalRef = useRef(null);
-  const completeCalledRef = useRef(false);
-  const targetMsRef = useRef(targetMs);
-
-  // Reset guard saat target berubah (misal tombol Uji 5 Detik)
-  useEffect(() => {
-    completeCalledRef.current = false;
-    targetMsRef.current = targetMs;
-  }, [targetMs]);
-
-  const startTimer = useCallback(() => {
-    if (intervalRef.current) clearInterval(intervalRef.current);
-    setTime(getTimeLeft(targetMsRef.current));
-    intervalRef.current = setInterval(() => {
-      const t = getTimeLeft(targetMsRef.current);
-      setTime(t);
-      if (t.total <= 0) {
-        clearInterval(intervalRef.current);
-        if (!completeCalledRef.current) {
-          completeCalledRef.current = true;
-          if (onComplete) onComplete();
-        }
-      }
-    }, 1000);
-  }, [onComplete]);
 
   useEffect(() => {
-    startTimer();
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
+    const sync = () => {
+      const next = getTimeLeft(targetMs);
+      setTime((prev) =>
+        prev.days === next.days &&
+        prev.hours === next.hours &&
+        prev.minutes === next.minutes &&
+        prev.seconds === next.seconds &&
+        prev.total === next.total
+          ? prev
+          : next
+      );
+      return next;
     };
-  }, [startTimer, targetMs]);
+
+    const initial = sync();
+    if (initial.total <= 0) {
+      onComplete?.();
+      return undefined;
+    }
+
+    const interval = setInterval(() => {
+      const next = sync();
+      if (next.total <= 0) {
+        clearInterval(interval);
+        onComplete?.();
+      }
+    }, 250);
+
+    return () => clearInterval(interval);
+  }, [targetMs, onComplete]);
 
   const handleToggleAudio = useCallback(
     (e) => {
@@ -77,7 +77,6 @@ function CountdownView({
 
   return (
     <section className="countdown-view" aria-label="Hitung mundur tahun baru">
-      {/* Header atas minimalis */}
       <header className="countdown-header">
         <div className="logo">NYE 2027</div>
         <button
@@ -90,7 +89,6 @@ function CountdownView({
         </button>
       </header>
 
-      {/* Konten tengah */}
       <div className="countdown-content">
         <div className="eyebrow">MENUJU TAHUN BARU</div>
         <h1 className="year-title" aria-label="Tahun 2027">
@@ -128,14 +126,15 @@ function CountdownView({
         </div>
       </div>
 
-      {/* Bar kontrol uji di bawah */}
       <footer className="countdown-footer">
-        <button type="button" className="ghost-btn" onClick={handleTestFiveSeconds}>
-          Uji 5 Detik
-        </button>
-        <button type="button" className="ghost-btn" onClick={handleSkipToCelebration}>
-          Preview 2027
-        </button>
+        <div className="countdown-actions">
+          <button type="button" className="ghost-btn" onClick={handleTestFiveSeconds}>
+            Uji 5 Detik
+          </button>
+          <button type="button" className="ghost-btn" onClick={handleSkipToCelebration}>
+            Preview 2027
+          </button>
+        </div>
         <div className="date-note">1 Januari 2027 · Waktu Lokal</div>
       </footer>
     </section>

@@ -1,39 +1,42 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import CityVideoBackground from './components/CityVideoBackground.jsx';
 import FireworksCanvas from './components/FireworksCanvas.jsx';
-import ConfettiCanvas from './components/ConfettiCanvas.jsx';
 import CountdownView from './components/CountdownView.jsx';
 import FinaleTransition from './components/FinaleTransition.jsx';
 import Navbar from './components/Navbar.jsx';
 import CelebrationHero from './components/CelebrationHero.jsx';
-import {
-  TARGET_TIMESTAMP,
-  getInitialPhase,
-} from './utils/datePhase.js';
-import { initAudio, resumeAudio, playExplosion } from './utils/fireworkAudio.js';
 import InfoModal from './components/InfoModal.jsx';
+import { TARGET_TIMESTAMP, getInitialPhase } from './utils/datePhase.js';
+import {
+  initAudio,
+  resumeAudio,
+  playExplosion,
+  playFirecrackerRumble,
+} from './utils/fireworkAudio.js';
 
 function App() {
-  const [phase, setPhase] = useState(getInitialPhase());
+  const [phase, setPhase] = useState(getInitialPhase);
   const [targetMs, setTargetMs] = useState(TARGET_TIMESTAMP);
-  const [isPreviewMode] = useState(() =>
-    new URLSearchParams(window.location.search).get('preview') === '2027'
-  );
-  const [confettiBurstKey, setConfettiBurstKey] = useState(0);
-  const [finaleBurstKey, setFinaleBurstKey] = useState(0);
   const [salvoSignal, setSalvoSignal] = useState(0);
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [infoModal, setInfoModal] = useState(null);
   const [wishSent, setWishSent] = useState(false);
   const [flashTint, setFlashTint] = useState(null);
-  const celebrationRef = useRef(false);
-  const finaleStartedRef = useRef(false);
-  const celebrationEnteredRef = useRef(false);
+
+  const phaseRef = useRef(phase);
+  const audioEnabledRef = useRef(audioEnabled);
   const wishToastTimerRef = useRef(null);
   const flashTintTimerRef = useRef(null);
-  const audioEnabledRef = useRef(audioEnabled);
-  audioEnabledRef.current = audioEnabled;
+  const finaleRumbleTimerRef = useRef(null);
 
-  // Bersihkan timer toast wish saat komponen dilepas
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
+
+  useEffect(() => {
+    audioEnabledRef.current = audioEnabled;
+  }, [audioEnabled]);
+
   useEffect(() => {
     return () => {
       if (wishToastTimerRef.current) {
@@ -44,62 +47,79 @@ function App() {
         clearTimeout(flashTintTimerRef.current);
         flashTintTimerRef.current = null;
       }
+      if (finaleRumbleTimerRef.current) {
+        clearTimeout(finaleRumbleTimerRef.current);
+        finaleRumbleTimerRef.current = null;
+      }
     };
   }, []);
 
-  // Saat dibuka pada atau setelah 2027-01-01T00:00:00 (bukan preview),
-  // langsung tampilkan celebration dengan ledakan besar sambutan.
-  // phase sudah diinisialisasi via getInitialPhase(), jadi jangan set ulang
-  // jika sudah celebration sejak awal (mencegah race ?preview=2027).
-  useEffect(() => {
-    if (isPreviewMode) return;
-    if (phase === 'celebration') return;
-    if (Date.now() >= TARGET_TIMESTAMP) {
-      setPhase('celebration');
-      setSalvoSignal((prev) => prev + 1);
+  const clearFinaleRumbleTimer = useCallback(() => {
+    if (finaleRumbleTimerRef.current) {
+      clearTimeout(finaleRumbleTimerRef.current);
+      finaleRumbleTimerRef.current = null;
     }
   }, []);
 
-  const triggerCelebration = useCallback(() => {
-    if (celebrationRef.current) return;
-    celebrationRef.current = true;
+  const enterCelebration = useCallback(() => {
+    if (phaseRef.current === 'celebration') return;
+    clearFinaleRumbleTimer();
+    phaseRef.current = 'celebration';
     setPhase('celebration');
-    setConfettiBurstKey((prev) => prev + 1);
-  }, []);
+    if (audioEnabledRef.current) {
+      playFirecrackerRumble(3.4, 1.2);
+    }
+  }, [clearFinaleRumbleTimer]);
 
-  // Reset guard saat target berubah (misal tombol Uji 5 Detik)
-  useEffect(() => {
-    celebrationRef.current = false;
-  }, [targetMs]);
-
-  const confettiMode =
-    phase === 'celebration' ? 'celebration' : phase === 'finale' ? 'finale' : 'ambient';
-
-  const fireworksMode =
-    phase === 'celebration' ? 'celebration' : phase === 'finale' ? 'finale' : 'ambient';
-
-  const handleFireworkExplosion = useCallback(
-    ({ xRatio, intensity, type, palette }) => {
-      if (audioEnabledRef.current) {
-        playExplosion(xRatio, intensity, type || palette);
-      }
+  const goToCountdown = useCallback(
+    (nextTargetMs) => {
+      clearFinaleRumbleTimer();
+      phaseRef.current = 'countdown';
+      setInfoModal(null);
+      setTargetMs(nextTargetMs);
+      setPhase('countdown');
     },
-    []
+    [clearFinaleRumbleTimer]
   );
 
   const handleTestFiveSeconds = useCallback(() => {
-    finaleStartedRef.current = false;
-    celebrationEnteredRef.current = false;
-    setInfoModal(null);
-    setTargetMs(Date.now() + 5000);
-    setPhase('countdown');
-  }, []);
+    goToCountdown(Date.now() + 5000);
+  }, [goToCountdown]);
+
+  const handleReplayCountdown = useCallback(() => {
+    goToCountdown(TARGET_TIMESTAMP);
+  }, [goToCountdown]);
+
+  const handleFinaleStart = useCallback(() => {
+    if (phaseRef.current !== 'countdown') return;
+    phaseRef.current = 'finale';
+    setPhase('finale');
+    clearFinaleRumbleTimer();
+    finaleRumbleTimerRef.current = setTimeout(() => {
+      finaleRumbleTimerRef.current = null;
+      if (audioEnabledRef.current) {
+        playFirecrackerRumble(3.2, 1.25);
+      }
+    }, 550);
+  }, [clearFinaleRumbleTimer]);
+
+  const handleFinaleEnd = useCallback(() => {
+    enterCelebration();
+  }, [enterCelebration]);
+
+  const handleSkipFinale = useCallback(() => {
+    enterCelebration();
+  }, [enterCelebration]);
 
   const handleSkipToCelebration = useCallback(() => {
-    finaleStartedRef.current = true;
-    celebrationEnteredRef.current = true;
-    triggerCelebration();
-  }, [triggerCelebration]);
+    enterCelebration();
+  }, [enterCelebration]);
+
+  const handleFireworkExplosion = useCallback(({ xRatio, intensity, type, palette }) => {
+    if (audioEnabledRef.current) {
+      playExplosion(xRatio, intensity, type || palette);
+    }
+  }, []);
 
   const handleToggleAudio = useCallback(() => {
     setAudioEnabled((prev) => {
@@ -112,17 +132,11 @@ function App() {
     });
   }, []);
 
-  const handleReplayCountdown = useCallback(() => {
-    celebrationRef.current = false;
-    finaleStartedRef.current = false;
-    celebrationEnteredRef.current = false;
-    setTargetMs(TARGET_TIMESTAMP);
-    setPhase('countdown');
-  }, []);
-
   const handleSalvo = useCallback(() => {
     setSalvoSignal((prev) => prev + 1);
-    setConfettiBurstKey((prev) => prev + 1);
+    if (audioEnabledRef.current) {
+      playFirecrackerRumble(2.4, 1.15);
+    }
   }, []);
 
   const handleOpenInfo = useCallback((mode) => {
@@ -136,6 +150,9 @@ function App() {
   const handleWishSent = useCallback(() => {
     setWishSent(true);
     setSalvoSignal((prev) => prev + 1);
+    if (audioEnabledRef.current) {
+      playFirecrackerRumble(2.4, 1.15);
+    }
     if (wishToastTimerRef.current) {
       clearTimeout(wishToastTimerRef.current);
     }
@@ -144,41 +161,6 @@ function App() {
       wishToastTimerRef.current = null;
     }, 3000);
   }, []);
-
-  const handleFinaleStart = useCallback(() => {
-    if (finaleStartedRef.current) return;
-    finaleStartedRef.current = true;
-    celebrationEnteredRef.current = false;
-    setPhase('finale');
-    setFinaleBurstKey((prev) => prev + 1);
-    setConfettiBurstKey((prev) => prev + 1);
-  }, []);
-
-  const handleFinaleEnd = useCallback(() => {
-    if (!finaleStartedRef.current) return;
-    if (celebrationEnteredRef.current) return;
-    celebrationEnteredRef.current = true;
-    setPhase('celebration');
-    setConfettiBurstKey((prev) => prev + 1);
-  }, []);
-
-  const handleSkipFinale = useCallback(() => {
-    if (!finaleStartedRef.current) return;
-    if (celebrationEnteredRef.current) return;
-    celebrationEnteredRef.current = true;
-    setPhase('celebration');
-    setConfettiBurstKey((prev) => prev + 1);
-  }, []);
-
-  // Keyboard Escape untuk melompat dari finale
-  useEffect(() => {
-    if (phase !== 'finale') return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') handleSkipFinale();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [phase, handleSkipFinale]);
 
   const handleFlashTint = useCallback((tint) => {
     setFlashTint(tint);
@@ -191,20 +173,17 @@ function App() {
     }, 900);
   }, []);
 
+  const visualMode =
+    phase === 'celebration' ? 'celebration' : phase === 'finale' ? 'finale' : 'ambient';
+
   return (
     <>
-      {/* Slot kosong FireworksCanvas (z-index: 1) */}
+      <CityVideoBackground visible={phase === 'celebration'} />
       <FireworksCanvas
-        mode={fireworksMode}
+        mode={visualMode}
         salvoSignal={salvoSignal}
         onExplosion={handleFireworkExplosion}
         onFlashTint={handleFlashTint}
-      />
-
-      {/* Layer confetti lembut (z-index: 3) */}
-      <ConfettiCanvas
-        mode={confettiMode}
-        burstKey={phase === 'finale' ? finaleBurstKey : confettiBurstKey}
       />
 
       {phase === 'countdown' ? (
@@ -217,9 +196,7 @@ function App() {
           onSkipToCelebration={handleSkipToCelebration}
         />
       ) : phase === 'finale' ? (
-        <>
-          <FinaleTransition onFinaleEnd={handleFinaleEnd} onSkip={handleSkipFinale} />
-        </>
+        <FinaleTransition onFinaleEnd={handleFinaleEnd} onSkip={handleSkipFinale} />
       ) : (
         <>
           <Navbar
@@ -228,9 +205,7 @@ function App() {
             onSalvo={handleSalvo}
             onOpenInfo={handleOpenInfo}
           />
-          {wishSent && (
-            <div className="wish-toast">Harapan diterbangkan ✨</div>
-          )}
+          {wishSent && <div className="wish-toast">Harapan diterbangkan ✨</div>}
           <CelebrationHero
             onReplayCountdown={handleReplayCountdown}
             phase={phase}

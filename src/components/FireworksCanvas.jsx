@@ -1,193 +1,197 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef } from 'react';
 
 const DT_CLAMP = 0.05;
 const DPR_MAX = 2;
-
-const PARTICLE_BUDGET = 1100;
-const STROBE_BUDGET = 900;
-const SMOKE_BUDGET = 24;
-
-const CENTER_SAFE_X_MIN = 0.34;
-const CENTER_SAFE_X_MAX = 0.66;
-const CENTER_SAFE_Y_MIN = 0.34;
-const CENTER_SAFE_Y_MAX = 0.68;
-
-const INTERACTIVE_SELECTORS = 'button, a, input, textarea, select, [role="dialog"], .navbar, .navbar-drawer-panel';
-
+const MAX_PARTICLES = 1500;
+const MAX_STROBES = 1200;
+const MAX_SMOKES = 28;
+const MAX_ROCKETS = 18;
 const FLASH_THROTTLE_MS = 350;
+const INTERACTIVE_SELECTOR =
+  'button, a, input, textarea, select, [role="dialog"], .navbar, .navbar-drawer-panel';
 
-const ARCHETYPE_COLORS = {
-  chrysanthemumShift: {
-    head: '#fff6dc',
-    mid: '#ffbe5c',
-    strobe: ['#b5c7ff', '#a78bfa', '#e0e7ff'],
+const ARCHETYPES = {
+  magentaRibbon: {
+    tint: 'violet',
+    head: [255, 224, 253],
+    mid: [232, 62, 214],
+    tail: [109, 40, 217],
+    flash: [216, 70, 239],
     smoke: 'violet',
+    glowKey: 'magenta',
+  },
+  coralRibbon: {
+    tint: 'coral',
+    head: [255, 240, 204],
+    mid: [255, 148, 86],
+    tail: [188, 52, 128],
+    flash: [255, 152, 92],
+    smoke: 'rose',
+    glowKey: 'coral',
+  },
+  chrysanthemumShift: {
+    tint: 'gold',
+    head: [255, 248, 220],
+    mid: [255, 190, 92],
+    tail: [186, 104, 28],
+    flash: [255, 202, 120],
+    strobeColors: [
+      { rgb: [188, 208, 255], glowKey: 'ice' },
+      { rgb: [167, 139, 250], glowKey: 'violet' },
+      { rgb: [235, 230, 255], glowKey: 'white' },
+    ],
+    smoke: 'violet',
+    glowKey: 'gold',
   },
   goldBrocade: {
-    head: '#fff8e1',
-    mid: '#f5b454',
-    tail: '#d97706',
+    tint: 'gold',
+    head: [255, 249, 228],
+    mid: [245, 180, 84],
+    tail: [168, 88, 18],
+    flash: [245, 180, 84],
     smoke: 'amber',
+    glowKey: 'gold',
   },
   fanBouquet: {
-    head: '#ffffff',
-    mid: '#fff6dc',
-    tail: '#f5b454',
+    tint: 'gold',
+    head: [255, 255, 245],
+    mid: [255, 210, 125],
+    tail: [217, 122, 34],
+    flash: [255, 218, 140],
     smoke: 'amber',
+    glowKey: 'gold',
   },
   crimsonMine: {
-    head: '#ff6b6b',
-    mid: '#f06292',
-    tail: '#e83ed6',
+    tint: 'coral',
+    head: [255, 228, 220],
+    mid: [255, 92, 118],
+    tail: [204, 48, 156],
+    flash: [255, 98, 124],
     smoke: 'rose',
+    glowKey: 'crimson',
   },
   violetHalo: {
-    head: '#c084fc',
-    mid: '#818cf8',
-    tail: '#f472b6',
+    tint: 'violet',
+    head: [236, 224, 255],
+    mid: [158, 122, 252],
+    tail: [92, 48, 188],
+    flash: [148, 114, 248],
+    strobeColors: [
+      { rgb: [196, 181, 253], glowKey: 'violet' },
+      { rgb: [188, 208, 255], glowKey: 'ice' },
+    ],
     smoke: 'violet',
+    glowKey: 'violet',
   },
 };
 
-const SMOKE_COLORS = {
-  violet: 'rgba(110,82,220,0.20)',
-  rose: 'rgba(218,92,148,0.18)',
-  amber: 'rgba(235,165,95,0.16)',
+const GLOW_PALETTE = {
+  white: [255, 255, 255],
+  gold: [255, 198, 102],
+  magenta: [232, 62, 214],
+  coral: [255, 138, 108],
+  crimson: [255, 92, 126],
+  violet: [164, 128, 255],
+  ice: [182, 208, 255],
 };
 
-const LEGACY_PALETTE_MAP = {
-  gold: 'goldBrocade',
-  violet: 'violetHalo',
-  coral: 'chrysanthemumShift',
+const SMOKE_PALETTE = {
+  violet: [112, 74, 224],
+  rose: [208, 82, 142],
+  amber: [220, 148, 78],
 };
 
-function randomRange(min, max) {
-  return Math.random() * (max - min) + min;
+function rand(min, max) {
+  return min + Math.random() * (max - min);
+}
+
+function randInt(min, max) {
+  return Math.floor(rand(min, max + 1));
 }
 
 function clamp(v, min, max) {
   return Math.min(Math.max(v, min), max);
 }
 
-function lerp(a, b, t) {
-  return a + (b - a) * t;
+function rgba(rgb, a) {
+  return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${clamp(a, 0, 1).toFixed(3)})`;
 }
 
-function hexToRgb(hex) {
-  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  if (!m) return { r: 255, g: 255, b: 255 };
-  return {
-    r: parseInt(m[1], 16),
-    g: parseInt(m[2], 16),
-    b: parseInt(m[3], 16),
-  };
-}
-
-function rgbaStr(r, g, b, a) {
-  return `rgba(${r},${g},${b},${a})`;
-}
-
-function createGlowSprites(ctx) {
-  const size = 48;
-  const colors = [
-    '#ffbe5c',
-    '#a78bfa',
-    '#b5c7ff',
-    '#ffb85c',
-    '#e83ed6',
-    '#ffffff',
-  ];
-  const sprites = {};
-  for (const c of colors) {
-    const off = document.createElement('canvas');
-    off.width = size;
-    off.height = size;
-    const octx = off.getContext('2d');
-    const cx = size / 2;
-    const cy = size / 2;
-    const grad = octx.createRadialGradient(cx, cy, 0, cx, cy, size / 2);
-    const { r, g, b } = hexToRgb(c);
-    grad.addColorStop(0, rgbaStr(r, g, b, 1));
-    grad.addColorStop(0.4, rgbaStr(r, g, b, 0.35));
-    grad.addColorStop(1, rgbaStr(r, g, b, 0));
-    octx.fillStyle = grad;
-    octx.fillRect(0, 0, size, size);
-    sprites[c] = off;
-  }
-  return sprites;
-}
-
-function createGlintSprite(ctx) {
+function createGlowSprite(rgb) {
   const size = 64;
   const off = document.createElement('canvas');
   off.width = size;
   off.height = size;
-  const octx = off.getContext('2d');
-  const cx = size / 2;
-  const cy = size / 2;
+  const c = size / 2;
+  const ctx = off.getContext('2d');
+  const grad = ctx.createRadialGradient(c, c, 0, c, c, c);
+  grad.addColorStop(0, rgba([255, 255, 255], 0.96));
+  grad.addColorStop(0.18, rgba(rgb, 0.78));
+  grad.addColorStop(0.46, rgba(rgb, 0.24));
+  grad.addColorStop(1, rgba(rgb, 0));
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  return off;
+}
 
-  const coreGrad = octx.createRadialGradient(cx, cy, 0, cx, cy, 6);
-  coreGrad.addColorStop(0, '#ffffff');
-  coreGrad.addColorStop(1, 'rgba(255,255,255,0)');
-  octx.fillStyle = coreGrad;
-  octx.fillRect(cx - 6, cy - 6, 12, 12);
+function createGlintSprite() {
+  const size = 64;
+  const off = document.createElement('canvas');
+  off.width = size;
+  off.height = size;
+  const c = size / 2;
+  const ctx = off.getContext('2d');
 
-  octx.strokeStyle = 'rgba(255,255,255,0.55)';
-  octx.lineWidth = 1.5;
-  octx.lineCap = 'round';
+  const halo = ctx.createRadialGradient(c, c, 0, c, c, 15);
+  halo.addColorStop(0, 'rgba(255,255,255,0.95)');
+  halo.addColorStop(0.35, 'rgba(225,220,255,0.45)');
+  halo.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, size, size);
 
-  const rayLen = 22;
-  const rayCurve = 14;
-
-  octx.beginPath();
-  octx.moveTo(cx, cy + 6);
-  octx.quadraticCurveTo(cx - rayCurve, cy - rayLen, cx, cy - rayLen - 2);
-  octx.stroke();
-
-  octx.beginPath();
-  octx.moveTo(cx + 6, cy);
-  octx.quadraticCurveTo(cx + rayLen, cy + rayCurve, cx + rayLen + 2, cy);
-  octx.stroke();
-
-  octx.beginPath();
-  octx.moveTo(cx, cy - 6);
-  octx.quadraticCurveTo(cx + rayCurve, cy + rayLen, cx, cy + rayLen + 2);
-  octx.stroke();
-
-  octx.beginPath();
-  octx.moveTo(cx - 6, cy);
-  octx.quadraticCurveTo(cx - rayLen, cy - rayCurve, cx - rayLen - 2, cy);
-  octx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(c, 2);
+  ctx.quadraticCurveTo(c + 2.2, c - 2.2, size - 2, c);
+  ctx.quadraticCurveTo(c + 2.2, c + 2.2, c, size - 2);
+  ctx.quadraticCurveTo(c - 2.2, c + 2.2, 2, c);
+  ctx.quadraticCurveTo(c - 2.2, c - 2.2, c, 2);
+  ctx.closePath();
+  ctx.fill();
 
   return off;
 }
 
-function createSmokeSprites(ctx) {
+function createSmokeSprite(rgb) {
   const size = 160;
-  const sprites = {};
-  for (const [key, color] of Object.entries(SMOKE_COLORS)) {
-    const off = document.createElement('canvas');
-    off.width = size;
-    off.height = size;
-    const octx = off.getContext('2d');
-    const cx = size / 2;
-    const cy = size / 2;
-
-    for (let i = 0; i < 5; i++) {
-      const ox = (Math.random() - 0.5) * 40;
-      const oy = (Math.random() - 0.5) * 40;
-      const rad = randomRange(40, 70);
-      const grad = octx.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, rad);
-      grad.addColorStop(0, color);
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      octx.fillStyle = grad;
-      octx.beginPath();
-      octx.arc(cx + ox, cy + oy, rad, 0, Math.PI * 2);
-      octx.fill();
-    }
-    sprites[key] = off;
+  const off = document.createElement('canvas');
+  off.width = size;
+  off.height = size;
+  const c = size / 2;
+  const ctx = off.getContext('2d');
+  for (let i = 0; i < 4; i++) {
+    const ox = (Math.random() - 0.5) * 34;
+    const oy = (Math.random() - 0.5) * 30;
+    const rad = rand(44, 66);
+    const grad = ctx.createRadialGradient(c + ox, c + oy, 0, c + ox, c + oy, rad);
+    grad.addColorStop(0, rgba(rgb, 0.085));
+    grad.addColorStop(0.55, rgba(rgb, 0.032));
+    grad.addColorStop(1, rgba(rgb, 0));
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(c + ox, c + oy, rad, 0, Math.PI * 2);
+    ctx.fill();
   }
-  return sprites;
+  return off;
+}
+
+function strokePolyline(ctx, pts, startIdx) {
+  ctx.beginPath();
+  ctx.moveTo(pts[startIdx].x, pts[startIdx].y);
+  for (let i = startIdx + 1; i < pts.length; i++) {
+    ctx.lineTo(pts[i].x, pts[i].y);
+  }
+  ctx.stroke();
 }
 
 function FireworksCanvas({
@@ -197,17 +201,13 @@ function FireworksCanvas({
   onFlashTint,
 }) {
   const canvasRef = useRef(null);
-  const rafRef = useRef(null);
-  // Refs to avoid stale closures
   const modeRef = useRef(mode);
   const onExplosionRef = useRef(onExplosion);
   const onFlashTintRef = useRef(onFlashTint);
-  const lastFlashTintRef = useRef(0);
-
-  // Keep refs in sync with props (no canvas reset)
-  useEffect(() => {
-    modeRef.current = mode;
-  }, [mode]);
+  const applyModeRef = useRef(null);
+  const triggerSalvoRef = useRef(null);
+  const lastSalvoRef = useRef(salvoSignal);
+  const lastTintAtRef = useRef(0);
 
   useEffect(() => {
     onExplosionRef.current = onExplosion;
@@ -217,772 +217,928 @@ function FireworksCanvas({
     onFlashTintRef.current = onFlashTint;
   }, [onFlashTint]);
 
-  const particlesRef = useRef([]);
-  const strobesRef = useRef([]);
-  const smokesRef = useRef([]);
-  const skyFlashRef = useRef([]);
-  const rocketsRef = useRef([]);
-  const launchTimersRef = useRef([]);
-  const salvoTimersRef = useRef([]);
-  const reducedMotionRef = useRef(false);
-  const hiddenRef = useRef(false);
-  const salvoSignalRef = useRef(salvoSignal);
-  const celebrationPhaseRef = useRef('idle');
-  const celebrationClusterRef = useRef(0);
-
-  const toggleMediaQuery = useCallback((e) => {
-    reducedMotionRef.current = e.matches;
-  }, []);
-
-  const toggleVisibility = useCallback(() => {
-    hiddenRef.current = document.hidden;
-  }, []);
-
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    reducedMotionRef.current = mq.matches;
-    mq.addEventListener('change', toggleMediaQuery);
-    return () => mq.removeEventListener('change', toggleMediaQuery);
-  }, [toggleMediaQuery]);
-
-  useEffect(() => {
-    document.addEventListener('visibilitychange', toggleVisibility);
-    hiddenRef.current = document.hidden;
-    return () => document.removeEventListener('visibilitychange', toggleVisibility);
-  }, [toggleVisibility]);
-
-  useEffect(() => {
-    salvoSignalRef.current = salvoSignal;
-  }, [salvoSignal]);
-
-  // Main canvas setup — runs once on mount, never resets on mode/salvo change
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
     const ctx = canvas.getContext('2d');
-    let width = 0;
-    let height = 0;
-    let dpr = 1;
-    let centerX = 0;
-    let centerY = 0;
+    if (!ctx) return;
 
-    // Offscreen sprites (lazy, created once at mount)
-    let glowSprites = null;
-    let glintSprite = null;
-    let smokeSprites = null;
+    let width = window.innerWidth || 1280;
+    let height = window.innerHeight || 720;
+    let scale = 1;
+    let rafId = 0;
+    let lastTime = performance.now();
+    let hidden = document.hidden;
+    let reducedMotion = false;
 
-    function initSprites() {
-      glowSprites = createGlowSprites(ctx);
-      glintSprite = createGlintSprite(ctx);
-      smokeSprites = createSmokeSprites(ctx);
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    reducedMotion = mq.matches;
+
+    const particles = [];
+    const strobes = [];
+    const smokes = [];
+    const flashes = [];
+    const rockets = [];
+    const modeTimers = new Set();
+    const fxTimers = new Set();
+
+    const glowSprites = {};
+    for (const [key, rgb] of Object.entries(GLOW_PALETTE)) {
+      glowSprites[key] = createGlowSprite(rgb);
     }
-    initSprites();
+    const glintSprite = createGlintSprite();
+    const smokeSprites = {};
+    for (const [key, rgb] of Object.entries(SMOKE_PALETTE)) {
+      smokeSprites[key] = createSmokeSprite(rgb);
+    }
+
+    function schedule(timerSet, fn, ms) {
+      const id = setTimeout(() => {
+        timerSet.delete(id);
+        fn();
+      }, ms);
+      timerSet.add(id);
+      return id;
+    }
+
+    function clearTimerSet(timerSet) {
+      timerSet.forEach((id) => clearTimeout(id));
+      timerSet.clear();
+    }
 
     function resize() {
       const rect = canvas.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, DPR_MAX);
-      width = rect.width;
-      height = rect.height;
-      centerX = width / 2;
-      centerY = height / 2;
+      const dpr = Math.min(window.devicePixelRatio || 1, DPR_MAX);
+      width = rect.width || window.innerWidth || 1280;
+      height = rect.height || window.innerHeight || 720;
+      scale = clamp(Math.min(width, height) / 860, 0.58, 1.32);
 
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
-
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    function isInCenterSafeZone(x, y) {
-      return (
-        x >= width * CENTER_SAFE_X_MIN &&
-        x <= width * CENTER_SAFE_X_MAX &&
-        y >= height * CENTER_SAFE_Y_MIN &&
-        y <= height * CENTER_SAFE_Y_MAX
-      );
+    function emitFlashTint(tint) {
+      if (!onFlashTintRef.current) return;
+      const now = performance.now();
+      if (now - lastTintAtRef.current < FLASH_THROTTLE_MS) return;
+      lastTintAtRef.current = now;
+      onFlashTintRef.current(tint);
     }
 
-    function pickEdgePoint() {
-      const side = Math.floor(randomRange(0, 4));
-      let x, y;
-      switch (side) {
-        case 0:
-          x = randomRange(0, width * 0.15);
-          y = randomRange(0, height * 0.25);
-          break;
-        case 1:
-          x = randomRange(width * 0.85, width);
-          y = randomRange(0, height * 0.25);
-          break;
-        case 2:
-          x = randomRange(0, width * 0.15);
-          y = randomRange(height * 0.75, height);
-          break;
-        case 3:
-          x = randomRange(width * 0.85, width);
-          y = randomRange(height * 0.75, height);
-          break;
+    function addSmoke(x, y, smokeKey, intensity, maxAlphaOverride) {
+      if (smokes.length >= MAX_SMOKES) smokes.shift();
+      smokes.push({
+        x,
+        y,
+        vx: rand(-10, 10) * scale,
+        vy: rand(-22, -10) * scale,
+        size: rand(170, 260) * scale * intensity,
+        grow: rand(30, 52) * scale,
+        maxAlpha:
+          maxAlphaOverride != null
+            ? reducedMotion
+              ? maxAlphaOverride * 0.62
+              : maxAlphaOverride
+            : reducedMotion
+              ? 0.36
+              : 0.62,
+        life: rand(2.6, 4.3),
+        age: 0,
+        smokeKey,
+      });
+    }
+
+    function addFlash(x, y, rgb, intensity, options = {}) {
+      const baseOpacity = options.opacity != null ? options.opacity : 0.17 * intensity;
+      flashes.push({
+        x,
+        y,
+        rgb,
+        radius: rand(options.minRadius ?? 150, options.maxStartRadius ?? 260) * scale * intensity,
+        maxRadius: rand(options.minEndRadius ?? 290, options.maxEndRadius ?? 440) * scale * intensity,
+        opacity: clamp(baseOpacity, 0.06, 0.3),
+        life: options.life ?? rand(0.42, 0.68),
+        age: 0,
+      });
+    }
+
+    function pushParticle(p) {
+      if (particles.length >= MAX_PARTICLES) particles.shift();
+      particles.push(p);
+    }
+
+    function pushStrobe(s) {
+      if (strobes.length >= MAX_STROBES) strobes.shift();
+      strobes.push(s);
+    }
+
+    function spawnGrandFinaleBurst(x, y) {
+      const rmFactor = reducedMotion ? 0.56 : 1;
+      const outerSpec = ARCHETYPES.chrysanthemumShift;
+      const magentaSpec = ARCHETYPES.magentaRibbon;
+      const coralSpec = ARCHETYPES.coralRibbon;
+
+      addFlash(x, y, [255, 206, 134], 1.45, {
+        opacity: 0.28,
+        minRadius: 210,
+        maxStartRadius: 260,
+        minEndRadius: 430,
+        maxEndRadius: 520,
+        life: 0.9,
+      });
+      addSmoke(x, y, 'amber', 1.45, 0.42);
+
+      onExplosionRef.current?.({
+        xRatio: clamp(x / Math.max(1, width), 0, 1),
+        intensity: 1.35,
+        type: 'chrysanthemumShift',
+        palette: 'gold',
+      });
+      emitFlashTint('gold');
+
+      // Outer ring: large chrysanthemumShift with gold needles shifting into a wide blue-lavender strobe cloud
+      const outerIntensity = 1.65;
+      const outerCount = Math.max(46, Math.round(randInt(94, 114) * rmFactor));
+      for (let i = 0; i < outerCount; i++) {
+        const ring = i % 3 === 0 ? 0.72 : i % 3 === 1 ? 0.92 : 1.08;
+        const angle = (i / outerCount) * Math.PI * 2 + rand(-0.05, 0.05);
+        const speed = ring * rand(320, 440) * scale * outerIntensity;
+        pushParticle({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          gravity: 112 * scale,
+          drag: 0.962,
+          life: rand(1.3, 1.75),
+          age: 0,
+          headWidth: rand(2.5, 3.8) * scale,
+          history: [{ x, y }],
+          historyLen: randInt(11, 15),
+          head: outerSpec.head,
+          mid: outerSpec.mid,
+          tail: outerSpec.tail,
+          glowKey: outerSpec.glowKey,
+          hasGlint: Math.random() < 0.22,
+          glintSize: rand(19, 30) * scale,
+          shiftAt: rand(0.46, 0.72),
+          shifted: false,
+          strobeColors: outerSpec.strobeColors,
+          strobeCopies: 3,
+          strobeSpread: { vx: 78, vyMin: -66, vyMax: 46 },
+          strobeLife: [2.2, 3.6],
+          strobeSize: [15, 25],
+        });
       }
+
+      // Inner layered ribbons: leaner magentaRibbon + coralRibbon core aligned with the site palette
+      const ribbonCount = Math.max(10, Math.round(randInt(14, 18) * rmFactor));
+      const baseAngle = rand(0, Math.PI * 2);
+      const layers = [
+        { spec: magentaSpec, offset: 0 },
+        { spec: coralSpec, offset: Math.PI / ribbonCount },
+      ];
+      for (const layer of layers) {
+        const layerIntensity = rand(1.15, 1.35);
+        for (let i = 0; i < ribbonCount; i++) {
+          const angle = baseAngle + layer.offset + (i / ribbonCount) * Math.PI * 2 + rand(-0.07, 0.07);
+          const speed = rand(340, 520) * scale * layerIntensity;
+          pushParticle({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 30 * scale,
+            gravity: 160 * scale,
+            drag: 0.967,
+            life: rand(1.55, 2.2),
+            age: 0,
+            headWidth: rand(2.6, 3.9) * scale,
+            history: [{ x, y }],
+            historyLen: randInt(10, 14),
+            head: layer.spec.head,
+            mid: layer.spec.mid,
+            tail: layer.spec.tail,
+            glowKey: layer.spec.glowKey,
+            hasGlint: Math.random() < 0.28,
+            glintSize: rand(20, 30) * scale,
+            shiftAt: null,
+          });
+        }
+      }
+    }
+
+    function spawnBurst(x, y, type = 'chrysanthemumShift', intensity = 1.0, options = {}) {
+      const spec = ARCHETYPES[type] || ARCHETYPES.chrysanthemumShift;
+      const countScale = options.countScale ?? 1;
+      const soft = Boolean(options.soft);
+      const rmFactor = (reducedMotion ? 0.55 : 1) * countScale;
+      const widthScale = soft ? 0.76 : 1;
+      const alphaScale = soft ? 0.76 : 1;
+      const strobeCopies = options.strobeCopies;
+      const strobeSize = soft ? [9, 14] : null;
+      const strobeLife = soft ? [1.1, 1.9] : null;
+
+      addFlash(x, y, spec.flash, intensity, soft ? { opacity: 0.1 * intensity } : undefined);
+      addSmoke(x, y, spec.smoke, intensity, soft ? 0.34 : undefined);
+
+      onExplosionRef.current?.({
+        xRatio: clamp(x / Math.max(1, width), 0, 1),
+        intensity,
+        type,
+        palette: spec.tint,
+      });
+      emitFlashTint(spec.tint);
+
+      if (type === 'magentaRibbon' || type === 'coralRibbon') {
+        const count = Math.max(soft ? 7 : 12, Math.round(randInt(24, 34) * rmFactor));
+        const angleBase = rand(0, Math.PI * 2);
+        for (let i = 0; i < count; i++) {
+          const angle = angleBase + (i / count) * Math.PI * 2 + rand(-0.08, 0.08);
+          const speed = rand(360, 560) * scale * intensity;
+          pushParticle({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 35 * scale,
+            gravity: 165 * scale,
+            drag: 0.968,
+            life: rand(soft ? 1.35 : 1.65, soft ? 1.9 : 2.35),
+            age: 0,
+            headWidth: rand(3.1, 4.7) * scale * widthScale,
+            alphaScale,
+            history: [{ x, y }],
+            historyLen: soft ? randInt(8, 11) : randInt(11, 16),
+            head: spec.head,
+            mid: spec.mid,
+            tail: spec.tail,
+            glowKey: spec.glowKey,
+            hasGlint: Math.random() < (soft ? 0.16 : 0.34),
+            glintSize: rand(22, 34) * scale * widthScale,
+            shiftAt: null,
+          });
+        }
+        return;
+      }
+
+      if (type === 'chrysanthemumShift') {
+        const count = Math.max(soft ? 12 : 24, Math.round(randInt(58, 78) * rmFactor));
+        for (let i = 0; i < count; i++) {
+          const ring = i % 3 === 0 ? 0.68 : i % 3 === 1 ? 0.88 : 1.04;
+          const angle = (i / count) * Math.PI * 2 + rand(-0.06, 0.06);
+          const speed = ring * rand(320, 440) * scale * intensity;
+          const shiftAt = rand(0.46, 0.66);
+          pushParticle({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            gravity: 118 * scale,
+            drag: 0.963,
+            life: rand(soft ? 0.95 : 1.15, soft ? 1.35 : 1.55),
+            age: 0,
+            headWidth: rand(2.2, 3.4) * scale * widthScale,
+            alphaScale,
+            history: [{ x, y }],
+            historyLen: soft ? randInt(6, 9) : randInt(8, 12),
+            head: spec.head,
+            mid: spec.mid,
+            tail: spec.tail,
+            glowKey: spec.glowKey,
+            hasGlint: Math.random() < (soft ? 0.08 : 0.16),
+            glintSize: rand(16, 26) * scale * widthScale,
+            shiftAt,
+            shifted: false,
+            strobeColors: spec.strobeColors,
+            strobeCopies,
+            strobeSize,
+            strobeLife,
+          });
+        }
+        return;
+      }
+
+      if (type === 'goldBrocade') {
+        const count = Math.max(soft ? 10 : 24, Math.round(randInt(48, 68) * rmFactor));
+        for (let i = 0; i < count; i++) {
+          const angle = (i / count) * Math.PI * 2 + rand(-0.1, 0.1);
+          const speed = rand(230, 470) * scale * intensity;
+          pushParticle({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 20 * scale,
+            gravity: 185 * scale,
+            drag: 0.966,
+            life: rand(soft ? 1.45 : 1.9, soft ? 2.1 : 2.75),
+            age: 0,
+            headWidth: rand(2.4, 3.7) * scale * widthScale,
+            alphaScale,
+            history: [{ x, y }],
+            historyLen: soft ? randInt(8, 11) : randInt(10, 15),
+            head: spec.head,
+            mid: spec.mid,
+            tail: spec.tail,
+            glowKey: spec.glowKey,
+            hasGlint: Math.random() < (soft ? 0.1 : 0.22),
+            glintSize: rand(18, 28) * scale * widthScale,
+            shiftAt: null,
+          });
+        }
+        return;
+      }
+
+      if (type === 'fanBouquet') {
+        const fans = reducedMotion || soft ? 2 : randInt(2, 3);
+        const perFan = Math.max(soft ? 6 : 10, Math.round(randInt(18, 24) * rmFactor));
+        const lean = x < width * 0.5 ? 0.34 : -0.34;
+        for (let f = 0; f < fans; f++) {
+          const centerAngle = -Math.PI / 2 + lean + (f - (fans - 1) / 2) * 0.34;
+          const halfSpread = rand(0.24, 0.34);
+          for (let i = 0; i < perFan; i++) {
+            const frac = perFan > 1 ? i / (perFan - 1) : 0.5;
+            const angle = centerAngle - halfSpread + frac * halfSpread * 2 + rand(-0.04, 0.04);
+            const speed = rand(430, 660) * scale * intensity;
+            pushParticle({
+              x,
+              y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              gravity: 215 * scale,
+              drag: 0.967,
+              life: rand(soft ? 1.05 : 1.3, soft ? 1.55 : 1.9),
+              age: 0,
+              headWidth: rand(2.2, 3.4) * scale * widthScale,
+              alphaScale,
+              history: [{ x, y }],
+              historyLen: soft ? randInt(7, 10) : randInt(9, 13),
+              head: spec.head,
+              mid: spec.mid,
+              tail: spec.tail,
+              glowKey: spec.glowKey,
+              hasGlint: Math.random() < (soft ? 0.1 : 0.2),
+              glintSize: rand(16, 26) * scale * widthScale,
+              shiftAt: null,
+            });
+          }
+        }
+        return;
+      }
+
+      if (type === 'crimsonMine') {
+        const count = Math.max(soft ? 10 : 20, Math.round(randInt(42, 60) * rmFactor));
+        for (let i = 0; i < count; i++) {
+          const angle = rand(0, Math.PI * 2);
+          const speed = rand(240, 470) * scale * intensity;
+          pushParticle({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            gravity: 145 * scale,
+            drag: 0.958,
+            life: rand(soft ? 0.9 : 1.05, soft ? 1.35 : 1.55),
+            age: 0,
+            headWidth: rand(2.5, 4.0) * scale * widthScale,
+            alphaScale,
+            history: [{ x, y }],
+            historyLen: soft ? randInt(5, 8) : randInt(7, 11),
+            head: spec.head,
+            mid: spec.mid,
+            tail: spec.tail,
+            glowKey: spec.glowKey,
+            hasGlint: Math.random() < (soft ? 0.1 : 0.2),
+            glintSize: rand(18, 28) * scale * widthScale,
+            shiftAt: null,
+          });
+        }
+        const pops = reducedMotion || soft ? 2 : randInt(4, 6);
+        const strobesPerPop = soft ? 3 : 6;
+        for (let i = 0; i < pops; i++) {
+          const ang = rand(0, Math.PI * 2);
+          const dist = rand(55, 130) * scale * intensity;
+          schedule(
+            fxTimers,
+            () => {
+              if (hidden) return;
+              const px = x + Math.cos(ang) * dist;
+              const py = y + Math.sin(ang) * dist;
+              for (let j = 0; j < strobesPerPop; j++) {
+                const a2 = rand(0, Math.PI * 2);
+                const sp = rand(60, 140) * scale;
+                pushStrobe({
+                  x: px,
+                  y: py,
+                  vx: Math.cos(a2) * sp,
+                  vy: Math.sin(a2) * sp,
+                  gravity: 55 * scale,
+                  drag: 0.94,
+                  life: rand(0.45, 0.85),
+                  age: 0,
+                  freq: rand(24, 38),
+                  phase: rand(0, Math.PI * 2),
+                  size: rand(soft ? 8 : 11, soft ? 13 : 18) * scale,
+                  glowKey: j % 2 === 0 ? 'white' : 'coral',
+                });
+              }
+            },
+            rand(260, 560)
+          );
+        }
+        return;
+      }
+
+      const count = Math.max(soft ? 9 : 18, Math.round(randInt(32, 46) * rmFactor));
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2 + rand(-0.08, 0.08);
+        const speed = rand(210, 340) * scale * intensity;
+        pushParticle({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          gravity: 82 * scale,
+          drag: 0.962,
+          life: rand(soft ? 1.15 : 1.4, soft ? 1.7 : 2.1),
+          age: 0,
+          headWidth: rand(2.0, 3.0) * scale * widthScale,
+          alphaScale,
+          history: [{ x, y }],
+          historyLen: soft ? randInt(5, 8) : randInt(7, 11),
+          head: spec.head,
+          mid: spec.mid,
+          tail: spec.tail,
+          glowKey: spec.glowKey,
+          hasGlint: Math.random() < (soft ? 0.08 : 0.16),
+          glintSize: rand(16, 24) * scale * widthScale,
+          shiftAt: 0.55,
+          shifted: false,
+          strobeColors: spec.strobeColors,
+          strobeCopies,
+          strobeSize,
+          strobeLife,
+        });
+      }
+    }
+
+    function launchRocket(targetX, targetY, type, intensity = 1.0, instant = false, options = {}) {
+      if (instant) {
+        if (options.hero) {
+          spawnGrandFinaleBurst(targetX, targetY);
+        } else {
+          spawnBurst(targetX, targetY, type, intensity, options.burstOptions);
+        }
+        return;
+      }
+      if (rockets.length >= MAX_ROCKETS && !options.hero) {
+        spawnBurst(targetX, targetY, type, intensity, options.burstOptions);
+        return;
+      }
+      const startX =
+        options.startX != null
+          ? options.startX
+          : clamp(targetX + rand(-width * 0.08, width * 0.08), width * 0.05, width * 0.95);
+      const startY = options.startY != null ? options.startY : height + 16;
+      rockets.push({
+        startX,
+        startY,
+        targetX,
+        targetY,
+        x: startX,
+        y: startY,
+        curve: options.curve != null ? options.curve : rand(-45, 45) * scale,
+        duration: options.duration != null ? options.duration : rand(0.46, 0.72),
+        age: 0,
+        type,
+        intensity,
+        hero: Boolean(options.hero),
+        maxTrail: options.hero ? 16 : 9,
+        burstOptions: options.burstOptions,
+        trail: [{ x: startX, y: startY }],
+      });
+    }
+
+    function pickWingTarget(side) {
+      const isLeft = side === 'left';
+      const x = isLeft ? rand(width * 0.11, width * 0.31) : rand(width * 0.69, width * 0.89);
+      const y = rand(height * 0.18, height * 0.54);
       return { x, y };
     }
 
-    function pickCelebrationZone() {
-      const roll = randomRange(0, 1);
-      if (roll < 0.33) {
-        return {
-          x: randomRange(width * 0.10, width * 0.30),
-          y: randomRange(height * 0.25, height * 0.55),
-          palette: PALETTE.magenta,
-        };
+    function spawnAmbientStep() {
+      if (modeRef.current !== 'ambient') return;
+      if (!hidden) {
+        const side = Math.random() < 0.5 ? 'left' : 'right';
+        const { x, y } = pickWingTarget(side);
+        const pool = side === 'left'
+          ? ['magentaRibbon', 'chrysanthemumShift', 'violetHalo']
+          : ['coralRibbon', 'goldBrocade', 'fanBouquet'];
+        const type = pool[randInt(0, pool.length - 1)];
+        launchRocket(x, y, type, rand(0.76, 0.98), false);
       }
-      if (roll < 0.66) {
-        return {
-          x: randomRange(width * 0.70, width * 0.90),
-          y: randomRange(height * 0.25, height * 0.55),
-          palette: PALETTE.coral,
-        };
-      }
-      const side = Math.random() < 0.5 ? 'left' : 'right';
-      return {
-        x: side === 'left'
-          ? randomRange(width * 0.05, width * 0.20)
-          : randomRange(width * 0.80, width * 0.95),
-        y: randomRange(height * 0.72, height * 0.90),
-        palette: randomRange(0, 1) < 0.5 ? PALETTE.violet : PALETTE.coral,
-      };
+      schedule(modeTimers, spawnAmbientStep, reducedMotion ? rand(2800, 4200) : rand(1900, 3000));
     }
 
-    // ---------- Particle spawners ----------
-
-    function spawnSmoke(x, y, smokeKey, intensity) {
-      if (smokesRef.current.length >= SMOKE_BUDGET) return;
-      const life = randomRange(2.4, 4.4);
-      smokesRef.current.push({
-        x, y,
-        vx: (Math.random() - 0.5) * 0.4,
-        vy: -randomRange(0.15, 0.35),
-        scale: randomRange(0.6, 1.0) * intensity,
-        alpha: 0,
-        life, age: 0,
-        smokeKey,
-        fadeIn: randomRange(0.2, 0.5),
+    function spawnFinaleBarrage() {
+      launchRocket(width * 0.5, height * 0.34, 'chrysanthemumShift', 1.65, false, {
+        startX: width * 0.5,
+        startY: height + 16,
+        curve: 0,
+        duration: 0.55,
+        hero: true,
       });
     }
 
-    function spawnRocket(targetX, targetY, type, intensity) {
-      const startX = randomRange(width * 0.40, width * 0.60);
-      const startY = height;
-      const dx = targetX - startX;
-      const dy = targetY - startY;
-      const dist = Math.hypot(dx, dy);
-      const speed = randomRange(2.2, 3.4) * intensity;
-      const life = dist / speed + 0.2;
-      const curve = (Math.random() - 0.5) * 0.15;
-
-      rocketsRef.current.push({
-        x: startX, y: startY,
-        vx: (dx / dist) * speed + curve,
-        vy: (dy / dist) * speed,
-        gravity: 0.05,
-        drag: 0.985,
-        life, age: 0,
-        type, intensity,
-        trail: [],
-      });
-    }
-
-    function spawnExplosion(x, y, type, intensity = 1.0, palette = 'gold') {
-      const colors = getTypeColors(type);
-      const rm = reducedMotionRef.current;
-
-      // Sky flash bloom
-      triggerFlash(x, y, type, intensity);
-
-      // Callbacks
-      callOnExplosion(x, y, type, intensity, palette);
-      callOnFlashTint(palette);
-
-      // Smoke puff
-      spawnSmoke(x, y, colors.smoke, intensity);
-
-      if (type === 'chrysanthemumShift') {
-        // Phase 1: dense gold needles
-        const count = rm ? 30 : randomRange(60, 88);
-        for (let i = 0; i < count; i++) {
-          const angle = randomRange(0, Math.PI * 2);
-          const speed = randomRange(2.5, 5.5) * intensity;
-          const life = randomRange(1.6, 2.4);
-          particlesRef.current.push({
-            x, y,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            gravity: 0.12,
-            drag: 0.94,
-            life, age: 0,
-            type: 'chrysanthemumShift',
-            phase: 'needle',
-            headWidth: randomRange(2.2, 3.8),
-            history: [],
-            historyLen: randomRange(5, 9),
-            colorHead: colors.head,
-            colorMid: colors.mid,
-            smokeKey: colors.smoke,
-          });
-        }
-        // Phase 2: strobe burst at 0.45–0.70s
-        const t = setTimeout(() => {
-          if (hiddenRef.current) return;
-          const strobeCount = rm ? 20 : randomRange(24, 40);
-          for (let i = 0; i < strobeCount; i++) {
-            const angle = randomRange(0, Math.PI * 2);
-            const speed = randomRange(1.0, 3.0) * intensity;
-            const life = randomRange(2.0, 3.8);
-            const freq = randomRange(2.5, 5.0);
-            const phase = randomRange(0, Math.PI * 2);
-            strobesRef.current.push({
-              x, y,
-              vx: Math.cos(angle) * speed,
-              vy: Math.sin(angle) * speed,
-              gravity: 0.08,
-              drag: 0.90,
-              life, age: 0,
-              freq, phase,
-              color: colors.strobe[Math.floor(Math.random() * colors.strobe.length)],
-            });
-          }
-        }, randomRange(450, 700));
-        launchTimersRef.current.push(t);
-      } else if (type === 'goldBrocade') {
-        const count = rm ? 25 : randomRange(40, 60);
-        for (let i = 0; i < count; i++) {
-          const angle = randomRange(0, Math.PI * 2);
-          const speed = randomRange(2.0, 4.5) * intensity;
-          const life = randomRange(1.8, 2.8);
-          const curve = (Math.random() - 0.5) * 0.3;
-          particlesRef.current.push({
-            x, y,
-            vx: Math.cos(angle) * speed + curve,
-            vy: Math.sin(angle) * speed,
-            gravity: 0.15,
-            drag: 0.92,
-            life, age: 0,
-            type: 'goldBrocade',
-            phase: 'brocade',
-            headWidth: randomRange(2.0, 3.4),
-            history: [],
-            historyLen: randomRange(5, 8),
-            colorHead: colors.head,
-            colorMid: colors.mid,
-            colorTail: colors.tail,
-            smokeKey: colors.smoke,
-          });
-        }
-      } else if (type === 'fanBouquet') {
-        const fans = rm ? 2 : randomRange(2, 3);
-        const perFan = rm ? 10 : randomRange(20, 30);
-        const baseAngle = -Math.PI / 4;
-        const spread = randomRange(38, 55) * (Math.PI / 180);
-        for (let f = 0; f < fans; f++) {
-          const fanOffset = f * (spread / Math.max(fans - 1, 1));
-          for (let i = 0; i < perFan; i++) {
-            const angle = baseAngle + fanOffset + (Math.random() - 0.5) * 0.2;
-            const speed = randomRange(3.0, 6.0) * intensity;
-            const life = randomRange(1.6, 2.6);
-            particlesRef.current.push({
-              x, y,
-              vx: Math.cos(angle) * speed,
-              vy: Math.sin(angle) * speed,
-              gravity: 0.10,
-              drag: 0.93,
-              life, age: 0,
-              type: 'fanBouquet',
-              phase: 'fan',
-              headWidth: randomRange(1.8, 3.0),
-              history: [],
-              historyLen: randomRange(4, 7),
-              colorHead: colors.head,
-              colorMid: colors.mid,
-              colorTail: colors.tail,
-              smokeKey: colors.smoke,
-            });
-          }
-        }
-      } else if (type === 'crimsonMine') {
-        const count = rm ? 20 : randomRange(35, 55);
-        for (let i = 0; i < count; i++) {
-          const angle = randomRange(0, Math.PI * 2);
-          const speed = randomRange(3.0, 6.5) * intensity;
-          const life = randomRange(1.4, 2.2);
-          particlesRef.current.push({
-            x, y,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            gravity: 0.18,
-            drag: 0.91,
-            life, age: 0,
-            type: 'crimsonMine',
-            phase: 'mine',
-            headWidth: randomRange(2.4, 4.0),
-            history: [],
-            historyLen: randomRange(5, 9),
-            colorHead: colors.head,
-            colorMid: colors.mid,
-            colorTail: colors.tail,
-            smokeKey: colors.smoke,
-          });
-        }
-        // Quick crackle
-        const crackleCount = rm ? 3 : randomRange(3, 6);
-        for (let i = 0; i < crackleCount; i++) {
-          const t = setTimeout(() => {
-            if (hiddenRef.current) return;
-            const cx2 = x + (Math.random() - 0.5) * 60;
-            const cy2 = y + (Math.random() - 0.5) * 60;
-            for (let j = 0; j < 4; j++) {
-              const angle = randomRange(0, Math.PI * 2);
-              const speed = randomRange(1.5, 4.0);
-              particlesRef.current.push({
-                x: cx2, y: cy2,
-                vx: Math.cos(angle) * speed,
-                vy: Math.sin(angle) * speed,
-                gravity: 0.25,
-                drag: 0.88,
-                life: randomRange(0.4, 0.8),
-                age: 0,
-                type: 'crackle',
-                phase: 'crackle',
-                headWidth: randomRange(1.0, 2.0),
-                history: [],
-                historyLen: 3,
-                colorHead: '#ffffff',
-                colorMid: '#ffb85c',
-                smokeKey: 'rose',
-              });
-            }
-          }, randomRange(380, 940));
-          launchTimersRef.current.push(t);
-        }
-      } else if (type === 'violetHalo') {
-        const count = rm ? 15 : randomRange(25, 40);
-        for (let i = 0; i < count; i++) {
-          const angle = randomRange(0, Math.PI * 2);
-          const speed = randomRange(1.5, 3.5) * intensity;
-          const life = randomRange(2.0, 3.2);
-          particlesRef.current.push({
-            x, y,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            gravity: 0.06,
-            drag: 0.95,
-            life, age: 0,
-            type: 'violetHalo',
-            phase: 'halo',
-            headWidth: randomRange(1.6, 2.8),
-            history: [],
-            historyLen: randomRange(4, 7),
-            colorHead: colors.head,
-            colorMid: colors.mid,
-            colorTail: colors.tail,
-            smokeKey: colors.smoke,
-          });
-        }
-        // Soft strobe
-        const strobeCount = rm ? 10 : randomRange(15, 25);
-        for (let i = 0; i < strobeCount; i++) {
-          const angle = randomRange(0, Math.PI * 2);
-          const speed = randomRange(0.8, 2.0) * intensity;
-          const life = randomRange(2.5, 4.0);
-          const freq = randomRange(1.5, 3.0);
-          const phase = randomRange(0, Math.PI * 2);
-          strobesRef.current.push({
-            x, y,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            gravity: 0.04,
-            drag: 0.96,
-            life, age: 0,
-            freq, phase,
-            color: colors.strobe?.[Math.floor(Math.random() * (colors.strobe?.length || 1))] || '#c084fc',
-          });
+    function spawnCelebrationWave() {
+      if (modeRef.current !== 'celebration') return;
+      if (!hidden) {
+        const waveSize = reducedMotion ? 1 : randInt(2, 3);
+        for (let i = 0; i < waveSize; i++) {
+          schedule(
+            modeTimers,
+            () => {
+              if (modeRef.current !== 'celebration' || hidden) return;
+              const roll = Math.random();
+              if (roll < 0.1) {
+                launchRocket(
+                  rand(width * 0.38, width * 0.62),
+                  rand(height * 0.36, height * 0.64),
+                  'violetHalo',
+                  rand(0.68, 0.84),
+                  false,
+                  { burstOptions: { countScale: 0.65, soft: true, strobeCopies: 1 } }
+                );
+                return;
+              }
+              if (roll < 0.28) {
+                const isLeft = Math.random() < 0.5;
+                launchRocket(
+                  isLeft ? rand(width * 0.08, width * 0.26) : rand(width * 0.74, width * 0.92),
+                  rand(height * 0.66, height * 0.86),
+                  Math.random() < 0.5 ? 'crimsonMine' : 'fanBouquet',
+                  rand(0.88, 1.12),
+                  false
+                );
+                return;
+              }
+              const isLeft = roll < 0.64;
+              const { x, y } = pickWingTarget(isLeft ? 'left' : 'right');
+              const leftTypes = ['magentaRibbon', 'magentaRibbon', 'violetHalo', 'chrysanthemumShift'];
+              const rightTypes = ['coralRibbon', 'coralRibbon', 'goldBrocade', 'crimsonMine', 'fanBouquet'];
+              const list = isLeft ? leftTypes : rightTypes;
+              const type = list[randInt(0, list.length - 1)];
+              launchRocket(x, y, type, rand(0.88, 1.25), false);
+            },
+            i * rand(160, 320)
+          );
         }
       }
+      schedule(modeTimers, spawnCelebrationWave, reducedMotion ? rand(1700, 2500) : rand(850, 1450));
     }
 
-    function spawnCelebrationOpening() {
-      if (hiddenRef.current) return;
-      celebrationPhaseRef.current = 'opening';
-      // Left chrysanthemumShift at ~24%
-      spawnExplosion(width * 0.24, height * 0.38, 'chrysanthemumShift', 1.3, 'gold');
-      // Right goldBrocade at ~76%
-      const t1 = setTimeout(() => {
-        if (hiddenRef.current) return;
-        spawnExplosion(width * 0.76, height * 0.38, 'goldBrocade', 1.3, 'coral');
-      }, 500);
-      launchTimersRef.current.push(t1);
-      // Two fanBouquet at 0.45s after
-      const t2 = setTimeout(() => {
-        if (hiddenRef.current) return;
-        spawnExplosion(width * 0.35, height * 0.45, 'fanBouquet', 1.1, 'gold');
-        spawnExplosion(width * 0.65, height * 0.45, 'fanBouquet', 1.1, 'coral');
-      }, 950);
-      launchTimersRef.current.push(t2);
-      // Transition to cluster mode
-      const t3 = setTimeout(() => {
-        celebrationPhaseRef.current = 'cluster';
-        celebrationClusterRef.current = 0;
-        scheduleCelebrationCluster();
-      }, 1400);
-      launchTimersRef.current.push(t3);
-    }
-
-    function scheduleCelebrationCluster() {
-      if (celebrationPhaseRef.current !== 'cluster') return;
-      if (hiddenRef.current) return;
-
-      const clusterSize = Math.floor(randomRange(1, 3));
-      for (let i = 0; i < clusterSize; i++) {
-        const roll = Math.random();
-        let type, palette;
-        if (roll < 0.45) {
-          type = 'chrysanthemumShift';
-          palette = 'gold';
-        } else if (roll < 0.75) {
-          type = 'goldBrocade';
-          palette = 'coral';
-        } else {
-          type = 'violetHalo';
-          palette = 'violet';
-        }
-
-        let px, py;
-        const safeRoll = Math.random();
-        if (safeRoll < 0.10 && isInCenterSafeZone(width * 0.5, height * 0.5)) {
-          // 10% chance in center, only violetHalo subdued
-          type = 'violetHalo';
-          palette = 'violet';
-          px = randomRange(width * 0.34, width * 0.66);
-          py = randomRange(height * 0.34, height * 0.68);
-        } else {
-          const side = Math.random() < 0.5 ? 'left' : 'right';
-          px = side === 'left'
-            ? randomRange(width * 0.05, width * 0.33)
-            : randomRange(width * 0.67, width * 0.95);
-          py = randomRange(height * 0.20, height * 0.75);
-        }
-
-        spawnExplosion(px, py, type, randomRange(0.9, 1.3), palette);
-      }
-
-      celebrationClusterRef.current++;
-      const nextDelay = randomRange(850, 1650);
-      const t = setTimeout(scheduleCelebrationCluster, nextDelay);
-      launchTimersRef.current.push(t);
-    }
-
-    function handleSalvo() {
-      const count = reducedMotionRef.current ? 5 : randomRange(5, 6);
-      const interval = 1300 / count;
-      for (let i = 0; i < count; i++) {
-        const t = setTimeout(() => {
-          if (hiddenRef.current) return;
-          const type = ['chrysanthemumShift', 'goldBrocade', 'violetHalo'][
-            Math.floor(Math.random() * 3)
+    function startCelebration() {
+      schedule(
+        modeTimers,
+        () => {
+          if (modeRef.current !== 'celebration' || hidden) return;
+          const opening = [
+            { delay: 0, x: width * 0.22, y: height * 0.34, type: 'magentaRibbon', intensity: 1.28 },
+            { delay: 0, x: width * 0.78, y: height * 0.34, type: 'coralRibbon', intensity: 1.28 },
+            { delay: 320, x: width * 0.14, y: height * 0.7, type: 'fanBouquet', intensity: 1.12 },
+            { delay: 420, x: width * 0.86, y: height * 0.7, type: 'fanBouquet', intensity: 1.12 },
+            { delay: 780, x: width * 0.26, y: height * 0.24, type: 'chrysanthemumShift', intensity: 1.34 },
+            { delay: 1140, x: width * 0.74, y: height * 0.26, type: 'goldBrocade', intensity: 1.38 },
+            { delay: 1520, x: width * 0.19, y: height * 0.44, type: 'crimsonMine', intensity: 1.06 },
           ];
-          const palette = type === 'chrysanthemumShift' ? 'gold'
-            : type === 'goldBrocade' ? 'coral' : 'violet';
-          const px = randomRange(width * 0.15, width * 0.85);
-          const py = randomRange(height * 0.20, height * 0.70);
-          spawnExplosion(px, py, type, randomRange(1.1, 1.5), palette);
-        }, i * interval);
-        salvoTimersRef.current.push(t);
+          const items = reducedMotion ? opening.slice(0, 4) : opening;
+          for (const b of items) {
+            if (b.delay === 0) {
+              spawnBurst(b.x, b.y, b.type, b.intensity);
+            } else {
+              schedule(
+                modeTimers,
+                () => {
+                  if (modeRef.current !== 'celebration' || hidden) return;
+                  spawnBurst(b.x, b.y, b.type, b.intensity);
+                },
+                b.delay
+              );
+            }
+          }
+          schedule(modeTimers, spawnCelebrationWave, reducedMotion ? 1900 : 1850);
+        },
+        550
+      );
+    }
+
+    function applyMode(nextMode) {
+      modeRef.current = nextMode;
+      clearTimerSet(modeTimers);
+      if (nextMode === 'ambient') {
+        spawnAmbientStep();
+      } else if (nextMode === 'finale') {
+        spawnFinaleBarrage();
+      } else if (nextMode === 'celebration') {
+        startCelebration();
       }
     }
 
-    let prevSalvoSignal = salvoSignal;
-    function checkSalvoSignal() {
-      if (salvoSignalRef.current !== prevSalvoSignal) {
-        prevSalvoSignal = salvoSignalRef.current;
-        if (salvoSignalRef.current !== 0) {
-          handleSalvo();
-        }
-      }
-    }
-
-    function handlePointer(e) {
-      if (e.target.closest(INTERACTIVE_SELECTORS)) return;
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      const type = ['chrysanthemumShift', 'goldBrocade', 'crimsonMine'][
-        Math.floor(Math.random() * 3)
+    function triggerSalvo() {
+      const sequence = [
+        { type: 'magentaRibbon', side: 'left', yMin: 0.22, yMax: 0.44 },
+        { type: 'coralRibbon', side: 'right', yMin: 0.22, yMax: 0.44 },
+        { type: 'chrysanthemumShift', side: 'left', yMin: 0.18, yMax: 0.38 },
+        { type: 'goldBrocade', side: 'right', yMin: 0.18, yMax: 0.38 },
+        { type: 'crimsonMine', side: 'left', yMin: 0.34, yMax: 0.56 },
+        { type: 'violetHalo', side: 'right', yMin: 0.26, yMax: 0.48 },
+        { type: 'fanBouquet', side: 'left', yMin: 0.58, yMax: 0.72 },
+        { type: 'fanBouquet', side: 'right', yMin: 0.58, yMax: 0.72 },
       ];
-      const palette = type === 'chrysanthemumShift' ? 'gold'
-        : type === 'goldBrocade' ? 'coral' : 'coral';
-      spawnExplosion(clientX, clientY, type, 1.2, palette);
+      const shots = reducedMotion ? sequence.slice(0, 5) : sequence;
+      shots.forEach((shot, i) => {
+        schedule(
+          fxTimers,
+          () => {
+            if (hidden) return;
+            const x =
+              shot.side === 'left'
+                ? rand(width * 0.12, width * 0.34)
+                : rand(width * 0.66, width * 0.88);
+            const y = rand(height * shot.yMin, height * shot.yMax);
+            spawnBurst(x, y, shot.type, rand(1.12, 1.42));
+          },
+          i * 140
+        );
+      });
     }
 
-    // ---------- Update / Draw ----------
+    applyModeRef.current = applyMode;
+    triggerSalvoRef.current = triggerSalvo;
 
-    let lastTime = performance.now();
+    function handlePointerDown(e) {
+      if (!(e.target instanceof Element)) return;
+      if (e.target.closest(INTERACTIVE_SELECTOR)) return;
+      const pool = ['magentaRibbon', 'coralRibbon', 'chrysanthemumShift', 'goldBrocade', 'crimsonMine'];
+      const type = pool[randInt(0, pool.length - 1)];
+      spawnBurst(e.clientX, e.clientY, type, rand(0.95, 1.18));
+    }
 
-    function update(now) {
-      checkSalvoSignal();
+    function handleVisibility() {
+      hidden = document.hidden;
+    }
 
-      const dt = Math.min((now - lastTime) / 1000, DT_CLAMP);
-      lastTime = now;
+    function handleMotionChange(e) {
+      reducedMotion = e.matches;
+    }
 
-      const dragPow = (d) => Math.pow(d, dt * 60);
+    function update(dt) {
+      if (hidden) return;
 
-      // Rockets
-      for (let i = rocketsRef.current.length - 1; i >= 0; i--) {
-        const r = rocketsRef.current[i];
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
         r.age += dt;
-        r.trail.push({ x: r.x, y: r.y });
-        if (r.trail.length > 6) r.trail.shift();
-
-        r.vx *= dragPow(r.drag);
-        r.vy *= dragPow(r.drag);
-        r.vy += r.gravity * dt * 60;
-        r.x += r.vx * dt * 60;
-        r.y += r.vy * dt * 60;
-
-        if (r.age >= r.life) {
-          // Explode at target
-          spawnExplosion(r.x, r.y, r.type, r.intensity, 'gold');
-          rocketsRef.current.splice(i, 1);
+        const t = clamp(r.age / r.duration, 0, 1);
+        const eased = 1 - Math.pow(1 - t, 2.2);
+        const prevX = r.x;
+        const prevY = r.y;
+        r.x = r.startX + (r.targetX - r.startX) * eased + Math.sin(t * Math.PI) * r.curve;
+        r.y = r.startY + (r.targetY - r.startY) * eased;
+        r.trail.push({ x: prevX, y: prevY });
+        if (r.trail.length > (r.maxTrail || 9)) r.trail.shift();
+        if (t >= 1) {
+          if (r.hero) {
+            spawnGrandFinaleBurst(r.targetX, r.targetY);
+          } else {
+            spawnBurst(r.targetX, r.targetY, r.type, r.intensity, r.burstOptions);
+          }
+          rockets.splice(i, 1);
         }
       }
 
-      // Particles
-      for (let i = particlesRef.current.length - 1; i >= 0; i--) {
-        const p = particlesRef.current[i];
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
         p.age += dt;
+        const drag = Math.pow(p.drag, dt * 60);
+        p.vx *= drag;
+        p.vy = p.vy * drag + p.gravity * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
         p.history.push({ x: p.x, y: p.y });
         if (p.history.length > p.historyLen) p.history.shift();
 
-        p.vx *= dragPow(p.drag);
-        p.vy *= dragPow(p.drag);
-        p.vy += p.gravity * dt * 60;
-        p.x += p.vx * dt * 60;
-        p.y += p.vy * dt * 60;
+        if (p.shiftAt && !p.shifted && p.age >= p.shiftAt && p.strobeColors) {
+          p.shifted = true;
+          const sc = p.strobeColors[randInt(0, p.strobeColors.length - 1)];
+          const copies =
+            p.strobeCopies != null
+              ? reducedMotion
+                ? 1
+                : p.strobeCopies
+              : reducedMotion
+                ? 1
+                : 2;
+          const spread = p.strobeSpread || { vx: 48, vyMin: -42, vyMax: 32 };
+          const lifeRange = p.strobeLife || [1.6, 2.8];
+          const sizeRange = p.strobeSize || [13, 21];
+          for (let k = 0; k < copies; k++) {
+            pushStrobe({
+              x: p.x,
+              y: p.y,
+              vx: p.vx * 0.28 + rand(-spread.vx, spread.vx) * scale,
+              vy: p.vy * 0.28 + rand(spread.vyMin, spread.vyMax) * scale,
+              gravity: 34 * scale,
+              drag: 0.94,
+              life: rand(lifeRange[0], lifeRange[1]),
+              age: 0,
+              freq: rand(9, 18),
+              phase: rand(0, Math.PI * 2),
+              size: rand(sizeRange[0], sizeRange[1]) * scale,
+              glowKey: sc.glowKey,
+            });
+          }
+        }
 
         if (p.age >= p.life) {
-          particlesRef.current.splice(i, 1);
+          particles.splice(i, 1);
         }
       }
 
-      // Strobes
-      for (let i = strobesRef.current.length - 1; i >= 0; i--) {
-        const s = strobesRef.current[i];
+      for (let i = strobes.length - 1; i >= 0; i--) {
+        const s = strobes[i];
         s.age += dt;
-        s.vx *= dragPow(s.drag);
-        s.vy *= dragPow(s.drag);
-        s.vy += s.gravity * dt * 60;
-        s.x += s.vx * dt * 60;
-        s.y += s.vy * dt * 60;
-        if (s.age >= s.life) strobesRef.current.splice(i, 1);
+        const drag = Math.pow(s.drag, dt * 60);
+        s.vx *= drag;
+        s.vy = s.vy * drag + s.gravity * dt;
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        if (s.age >= s.life) strobes.splice(i, 1);
       }
 
-      // Smokes
-      for (let i = smokesRef.current.length - 1; i >= 0; i--) {
-        const s = smokesRef.current[i];
-        s.age += dt;
-        s.x += s.vx * dt * 60;
-        s.y += s.vy * dt * 60;
-        if (s.age < s.fadeIn) {
-          s.alpha = s.age / s.fadeIn;
-        } else {
-          s.alpha = Math.max(0, 1 - (s.age - s.fadeIn) / (s.life - s.fadeIn));
-        }
-        if (s.age >= s.life) smokesRef.current.splice(i, 1);
+      for (let i = smokes.length - 1; i >= 0; i--) {
+        const sm = smokes[i];
+        sm.age += dt;
+        sm.x += sm.vx * dt;
+        sm.y += sm.vy * dt;
+        sm.size += sm.grow * dt;
+        if (sm.age >= sm.life) smokes.splice(i, 1);
       }
 
-      // Sky flashes
-      for (let i = skyFlashRef.current.length - 1; i >= 0; i--) {
-        const f = skyFlashRef.current[i];
+      for (let i = flashes.length - 1; i >= 0; i--) {
+        const f = flashes[i];
         f.age += dt;
-        f.alpha = Math.max(0, f.opacity * (1 - f.age / f.life));
-        f.radius += (f.maxRadius - f.radius) * dt * 2;
-        if (f.alpha <= 0) skyFlashRef.current.splice(i, 1);
-      }
-
-      // Enforce budgets
-      if (particlesRef.current.length > PARTICLE_BUDGET) {
-        particlesRef.current = particlesRef.current.slice(-PARTICLE_BUDGET);
-      }
-      if (strobesRef.current.length > STROBE_BUDGET) {
-        strobesRef.current = strobesRef.current.slice(-STROBE_BUDGET);
+        f.radius += (f.maxRadius - f.radius) * Math.min(1, dt * 3.5);
+        if (f.age >= f.life) flashes.splice(i, 1);
       }
     }
-    function draw(now) {
-      update(now);
 
-      // Clear with clearRect (no destination-out residue)
+    function draw(now) {
+      const dt = Math.min((now - lastTime) / 1000, DT_CLAMP);
+      lastTime = now;
+
+      update(dt);
+
       ctx.clearRect(0, 0, width, height);
 
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-
-      // Layer A: Smoke puffs
-      for (const s of smokesRef.current) {
-        const sprite = smokeSprites[s.smokeKey];
+      // Layer A: Soft colored atmospheric smoke haze
+      ctx.globalCompositeOperation = 'source-over';
+      for (const sm of smokes) {
+        const sprite = smokeSprites[sm.smokeKey];
         if (!sprite) continue;
-        const w = sprite.width * s.scale;
-        const h = sprite.height * s.scale;
-        ctx.globalAlpha = s.alpha;
-        ctx.drawImage(sprite, s.x - w / 2, s.y - h / 2, w, h);
+        const t = sm.age / sm.life;
+        const fade = t < 0.16 ? t / 0.16 : Math.pow(Math.max(0, 1 - (t - 0.16) / 0.84), 1.4);
+        ctx.globalAlpha = fade * sm.maxAlpha;
+        ctx.drawImage(sprite, sm.x - sm.size / 2, sm.y - sm.size / 2, sm.size, sm.size);
       }
 
       // Layer B: Sky flash blooms
-      for (const f of skyFlashRef.current) {
+      ctx.globalCompositeOperation = 'lighter';
+      for (const f of flashes) {
+        const t = clamp(f.age / f.life, 0, 1);
+        const alpha = f.opacity * (1 - t) * (1 - t);
+        if (alpha <= 0.004) continue;
         const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.radius);
-        grad.addColorStop(0, f.color);
-        grad.addColorStop(1, f.color.replace(/[\d.]+\)$/, '0)'));
+        grad.addColorStop(0, rgba(f.rgb, alpha));
+        grad.addColorStop(0.45, rgba(f.rgb, alpha * 0.35));
+        grad.addColorStop(1, rgba(f.rgb, 0));
+        ctx.globalAlpha = 1;
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Layer C: Rising rocket comets
-      for (const r of rocketsRef.current) {
-        const t = r.age / r.life;
-        const alpha = 1 - t;
-        ctx.globalAlpha = alpha;
-        ctx.strokeStyle = '#ffbe5c';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        for (let i = 0; i < r.trail.length; i++) {
-          const pt = r.trail[i];
-          const tt = i / (r.trail.length - 1);
-          if (i === 0) ctx.moveTo(pt.x, pt.y);
-          else ctx.lineTo(pt.x, pt.y);
+      // Layer C: Rising rockets
+      ctx.lineCap = 'round';
+      for (const r of rockets) {
+        if (r.trail.length >= 2) {
+          ctx.globalAlpha = r.hero ? 0.9 : 0.72;
+          ctx.lineWidth = (r.hero ? 4.0 : 2.2) * scale;
+          ctx.strokeStyle = 'rgba(255, 214, 138, 0.85)';
+          strokePolyline(ctx, r.trail, 0);
         }
-        ctx.stroke();
-        // Head glow
-        const g = glowSprites['#ffffff'];
-        if (g) {
-          ctx.globalAlpha = alpha * 0.8;
-          const sw = 24 * alpha;
-          ctx.drawImage(g, r.x - sw / 2, r.y - sw / 2, sw, sw);
+        const g = glowSprites.gold;
+        const sw = (r.hero ? 36 : 24) * scale;
+        ctx.globalAlpha = r.hero ? 0.98 : 0.9;
+        ctx.drawImage(g, r.x - sw / 2, r.y - sw / 2, sw, sw);
+      }
+
+      // Layer D: Sweeping ribbons & particle trails
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const p of particles) {
+        const t = clamp(p.age / p.life, 0, 1);
+        const alpha = Math.pow(1 - t, 1.35) * (p.alphaScale ?? 1);
+        if (alpha <= 0.01) continue;
+
+        const len = p.history.length;
+        if (len >= 2) {
+          ctx.globalAlpha = alpha * 0.45;
+          ctx.lineWidth = p.headWidth * 0.42;
+          ctx.strokeStyle = rgba(p.tail, 1);
+          strokePolyline(ctx, p.history, 0);
+
+          const midIdx = Math.floor((len - 1) * 0.42);
+          ctx.globalAlpha = alpha * 0.78;
+          ctx.lineWidth = p.headWidth * 0.74;
+          ctx.strokeStyle = rgba(p.mid, 1);
+          strokePolyline(ctx, p.history, midIdx);
+
+          const tipIdx = Math.max(0, len - 3);
+          ctx.globalAlpha = alpha * 0.96;
+          ctx.lineWidth = p.headWidth;
+          ctx.strokeStyle = rgba(p.head, 1);
+          strokePolyline(ctx, p.history, tipIdx);
+        }
+
+        const g = glowSprites[p.glowKey] || glowSprites.white;
+        const sw = p.headWidth * 6.4;
+        ctx.globalAlpha = alpha * 0.88;
+        ctx.drawImage(g, p.x - sw / 2, p.y - sw / 2, sw, sw);
+
+        if (p.hasGlint && t > 0.06 && t < 0.78) {
+          const pulse = 0.6 + 0.4 * Math.sin(p.age * 11 + p.glintSize);
+          const gs = p.glintSize * alpha * pulse;
+          ctx.globalAlpha = alpha * 0.95;
+          ctx.drawImage(glintSprite, p.x - gs / 2, p.y - gs / 2, gs, gs);
         }
       }
 
-      // Layer D: Particles with trails + glowSprite at head
-      for (const p of particlesRef.current) {
-        const t = p.age / p.life;
-        const alpha = 1 - t;
-        const headWidth = p.headWidth; // set at spawn, NOT in draw
-
-        // Trail segments
-        ctx.globalCompositeOperation = 'lighter';
-        for (let h = 1; h < p.history.length; h++) {
-          const p0 = p.history[h - 1];
-          const p1 = p.history[h];
-          const segT = h / (p.history.length - 1);
-          const wAt = 0.6 + (headWidth - 0.6) * segT;
-          const aAt = alpha * (0.4 + 0.6 * segT);
-
-          ctx.beginPath();
-          ctx.moveTo(p0.x, p0.y);
-          ctx.lineTo(p1.x, p1.y);
-          ctx.lineWidth = wAt;
-          ctx.strokeStyle = p.colorHead;
-          ctx.globalAlpha = aAt;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.stroke();
-        }
-
-        // Head glow sprite
-        const head = p.history[p.history.length - 1];
-        const gKey = p.colorHead;
-        const g = glowSprites[gKey];
-        if (g) {
-          const sw = headWidth * 6;
-          ctx.globalAlpha = alpha;
-          ctx.drawImage(g, head.x - sw / 2, head.y - sw / 2, sw, sw);
-        }
+      // Layer E: Twinkling strobe clouds
+      for (const s of strobes) {
+        const t = clamp(s.age / s.life, 0, 1);
+        const fade = Math.pow(1 - t, 1.25);
+        const twinkle = 0.2 + 0.8 * Math.pow(Math.max(0, Math.sin(s.age * s.freq + s.phase)), 2);
+        const a = fade * twinkle;
+        if (a <= 0.02) continue;
+        const g = glowSprites[s.glowKey] || glowSprites.white;
+        const sw = s.size * (0.75 + 0.35 * twinkle);
+        ctx.globalAlpha = a * 0.9;
+        ctx.drawImage(g, s.x - sw / 2, s.y - sw / 2, sw, sw);
       }
 
-      // Layer E: Twinkling strobe stars
-      for (const s of strobesRef.current) {
-        const t = s.age / s.life;
-        const alpha = 1 - t;
-        const twinkle = Math.sin(s.age * s.freq + s.phase) > 0.25 ? 1 : 0;
-        if (!twinkle) continue;
-        const g = glowSprites[s.color];
-        if (g) {
-          const sw = 16 + Math.sin(s.age * 10) * 4;
-          ctx.globalAlpha = alpha * 0.7;
-          ctx.drawImage(g, s.x - sw / 2, s.y - sw / 2, sw, sw);
-        }
-      }
-
-      // Layer F: Glint sprite on ~18% of main particles at peak brightness
-      for (const p of particlesRef.current) {
-        if (Math.random() > 0.18) continue;
-        const t = p.age / p.life;
-        if (t < 0.3 || t > 0.7) continue; // only near peak
-        const g = glowSprites['#ffffff'];
-        if (g) {
-          const sw = 20;
-          ctx.globalAlpha = 0.6;
-          ctx.drawImage(glintSprite, p.x - sw / 2, p.y - sw / 2, sw, sw);
-        }
-      }
-
-      ctx.restore();
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
 
-      rafRef.current = requestAnimationFrame(draw);
-    }
-
-    // Initial mode setup
-    if (modeRef.current === 'celebration') {
-      spawnCelebrationOpening();
+      rafId = requestAnimationFrame(draw);
     }
 
     resize();
-    rafRef.current = requestAnimationFrame(draw);
+    applyMode(modeRef.current);
+    rafId = requestAnimationFrame(draw);
 
     window.addEventListener('resize', resize);
-    window.addEventListener('pointerdown', handlePointer);
+    window.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('visibilitychange', handleVisibility);
+    mq.addEventListener('change', handleMotionChange);
 
     return () => {
+      cancelAnimationFrame(rafId);
+      clearTimerSet(modeTimers);
+      clearTimerSet(fxTimers);
       window.removeEventListener('resize', resize);
-      window.removeEventListener('pointerdown', handlePointer);
-      launchTimersRef.current.forEach((t) => clearTimeout(t));
-      salvoTimersRef.current.forEach((t) => clearTimeout(t));
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      particlesRef.current = [];
-      strobesRef.current = [];
-      smokesRef.current = [];
-      skyFlashRef.current = [];
-      rocketsRef.current = [];
-      glowSprites = null;
-      glintSprite = null;
-      smokeSprites = null;
+      window.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      mq.removeEventListener('change', handleMotionChange);
+      applyModeRef.current = null;
+      triggerSalvoRef.current = null;
     };
-  }, []); // Empty deps — canvas never resets on mode/salvo change
+  }, []);
 
-  // Separate effect for salvoSignal changes
   useEffect(() => {
-    if (salvoSignal === 0) return;
-    // The actual salvo is triggered via checkSalvoSignal in the main loop
-    // which compares salvoSignalRef.current. We just ensure ref is updated.
-  }, [salvoSignal]);
-
-  // Separate effect for mode changes (just update ref, no canvas reset)
-  useEffect(() => {
-    modeRef.current = mode;
-    if (mode === 'celebration' && celebrationPhaseRef.current === 'idle') {
-      // Trigger opening if not already started
-      // Handled inside main effect via modeRef check on next frame
+    if (mode !== modeRef.current) {
+      applyModeRef.current?.(mode);
     }
   }, [mode]);
+
+  useEffect(() => {
+    if (salvoSignal === lastSalvoRef.current) return;
+    lastSalvoRef.current = salvoSignal;
+    if (salvoSignal > 0) {
+      triggerSalvoRef.current?.();
+    }
+  }, [salvoSignal]);
 
   return (
     <canvas
@@ -1000,4 +1156,4 @@ function FireworksCanvas({
   );
 }
 
-export default FireworksCanvas
+export default FireworksCanvas;

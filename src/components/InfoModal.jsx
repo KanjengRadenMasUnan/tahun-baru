@@ -11,7 +11,7 @@ function loadWishes() {
   try {
     const raw = localStorage.getItem('ny2027_wishes');
     return raw ? JSON.parse(raw) : [];
-  } catch (e) {
+  } catch {
     return [];
   }
 }
@@ -19,31 +19,25 @@ function loadWishes() {
 function saveWishes(wishes) {
   try {
     localStorage.setItem('ny2027_wishes', JSON.stringify(wishes));
-  } catch (e) {
-    // silent
+  } catch {
+    // Storage unavailable.
   }
 }
 
 function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSalvo }) {
-  const [wishes, setWishes] = useState(() => loadWishes());
+  const [wishes, setWishes] = useState(loadWishes);
   const [input, setInput] = useState('');
   const [toast, setToast] = useState(false);
   const toastTimerRef = useRef(null);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) return undefined;
     const handleKey = (e) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [isOpen, onClose]);
-
-  useEffect(() => {
-    if (mode === 'harapan' && isOpen) {
-      setWishes(loadWishes());
-    }
-  }, [mode, isOpen]);
 
   useEffect(() => {
     return () => {
@@ -59,9 +53,11 @@ function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSal
       e.preventDefault();
       const text = input.trim();
       if (!text || text.length > 120) return;
-      const next = [...wishes, text];
-      setWishes(next);
-      saveWishes(next);
+      setWishes((prev) => {
+        const next = [...prev, text];
+        saveWishes(next);
+        return next;
+      });
       setInput('');
       setToast(true);
       if (toastTimerRef.current) {
@@ -73,17 +69,16 @@ function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSal
       }, 2000);
       if (onWishSent) onWishSent();
     },
-    [input, wishes, onWishSent]
+    [input, onWishSent]
   );
 
-  const handleDelete = useCallback(
-    (index) => {
-      const next = wishes.filter((_, i) => i !== index);
-      setWishes(next);
+  const handleDelete = useCallback((index) => {
+    setWishes((prev) => {
+      const next = prev.filter((_, i) => i !== index);
       saveWishes(next);
-    },
-    [wishes]
-  );
+      return next;
+    });
+  }, []);
 
   const isEmpty = wishes.length === 0;
 
@@ -91,7 +86,7 @@ function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSal
 
   return (
     <div className="info-modal-overlay" onClick={onClose}>
-      <div className="info-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+      <div className="info-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
         <button
           type="button"
           className="info-modal-close"
@@ -103,12 +98,12 @@ function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSal
 
         {mode === 'harapan' && (
           <>
-            <h2 className="info-modal-title">Harapan 2027</h2>
+            <h2 id="info-modal-title" className="info-modal-title">Harapan 2027</h2>
             <form className="info-modal-form" onSubmit={handleSubmit}>
               <textarea
                 className="info-modal-input"
                 placeholder="Tulis harapan atau resolusi Anda untuk 2027..."
-                maxLength="120"
+                maxLength={120}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
               />
@@ -146,7 +141,7 @@ function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSal
 
         {mode === 'momen' && (
           <>
-            <h2 className="info-modal-title">Momen 2026 &rarr; 2027</h2>
+            <h2 id="info-modal-title" className="info-modal-title">Momen 2026 &rarr; 2027</h2>
             <p className="info-modal-message">
               Kami menutup 2026 dengan berterima kasih atas setiap momen, dan membuka 2027 dengan
               harapan baru yang cerah. Langit malam siap diwarnai kembali.

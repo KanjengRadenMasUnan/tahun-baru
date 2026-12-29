@@ -1,16 +1,7 @@
-# Project Rules - Tahun Baru 2027 (Violet Ribbon Fireworks)
-- Stack: React + Vite (JavaScript/JSX, BUKAN TypeScript).
-- Package terpasang: react, react-dom, lucide-react. JANGAN install package baru.
-- Styling: CSS biasa + CSS variables di `src/index.css` dan CSS per komponen. JANGAN pakai Tailwind.
-- Palet warna utama (mengikuti referensi):
-  - Sky edge gelap: `#050318`
-  - Sky mid indigo: `#0b0629`
-  - Sky glow ungu tengah: `#1e0d4a`
-  - Magenta firework: `#e83ed6` ke `#7c3aed`
-  - Coral/gold firework: `#ffb85c` ke `#f06292`
-  - Teks putih: `#ffffff`, teks sekunder: `rgba(235, 230, 255, 0.72)`
-  - Metallic year gradient: `#ffffff -> #eef0f7 -> #bfc4d6 -> #f7f8fc`
-  - Confetti: `#f59e0b`, `#ea580c`, `#fbbf24`, `#ec4899`
-- Font Google: `Cinzel` (heading serif `HAPPY NEW YEAR!`), `Montserrat` (angka raksasa `2027` & logo), `Plus Jakarta Sans` (body, nav, tombol).
-- Performa Canvas: gunakan delta-time ter-clamp (`Math.min(dt, 0.05)`), pre-rendered star flare sprite (tanpa `ctx.shadowBlur` di dalam loop partikel), dan cleanup lengkap `requestAnimationFrame`/timeout/listener.
-- Aturan edit: ubah HANYA file yang disebutkan di prompt. Setelah selesai, selalu jalankan `npm run build`.
+# Tahun Baru 2027
+
+- Stack: React 19 + Vite, JavaScript/JSX, bukan TypeScript. Gunakan `lucide-react` saja; jangan install package baru atau gunakan Tailwind.
+- Struktur final `src/`: `main.jsx`, `index.css`, `App.jsx`, `utils/datePhase.js`, `utils/fireworkAudio.js`, `components/CityVideoBackground.jsx/.css`, `components/FireworksCanvas.jsx`, `components/CountdownView.jsx/.css`, `components/FinaleTransition.jsx/.css`, `components/Navbar.jsx/.css`, `components/CelebrationHero.jsx/.css`, `components/InfoModal.jsx/.css`. Jangan sisakan file komponen lama atau aset yatim.
+- Visual simetris ungu-indigo malam: langit `#050318` → `#0b0629` → `#1e0d4a`; kembang api kiri magenta-ungu (`#e83ed6`, `#7c3aed`), kanan coral-emas (`#ffb85c`, `#f06292`); angka `2027` metalik putih-perak dengan kilau 4 titik; font `Cinzel`, `Montserrat`, `Plus Jakarta Sans`.
+- Canvas: bersihkan dengan `ctx.clearRect`, bukan `destination-out`; gunakan sprite offscreen pre-rendered, tanpa `ctx.shadowBlur` dalam loop; `dpr <= 2`; clamp delta `dt = Math.min(..., 0.05)`; hormati `document.hidden` dan `prefers-reduced-motion`; bersihkan RAF, timeout, dan listener.
+- Kode: jangan tinggalkan fungsi tak terdefinisi, import/state/CSS mati, atau komentar berlebihan. Setelah setiap edit, jalankan `npm run lint` dan `npm run build`.

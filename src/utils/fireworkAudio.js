@@ -1,49 +1,49 @@
-/**
- * fireworkAudio.js - Efek suara kembang api menggunakan Web Audio API.
- * Tidak memerlukan file MP3 eksternal.
- */
+let audioCtx = null;
+let masterGain = null;
+let compressor = null;
+let noiseBuffer = null;
 
-let audioCtx = null
-let masterGain = null
-let compressor = null
-let noiseBuffer = null
+const MIN_EV = 0.0001;
+const MASTER_GAIN = 0.72;
 
-const MIN_EV = 0.0001
-const MASTER_GAIN = 0.55
+function clamp(v, min, max) {
+  return Math.min(Math.max(v, min), max);
+}
 
 function initAudio() {
-  if (audioCtx) return audioCtx
-  const Ctx = window.AudioContext || window.webkitAudioContext
-  if (!Ctx) return null
-  audioCtx = new Ctx()
+  if (audioCtx) return audioCtx;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
 
-  compressor = audioCtx.createDynamicsCompressor()
-  compressor.threshold.value = -16
-  compressor.knee.value = 12
-  compressor.ratio.value = 6
-  compressor.attack.value = 0.004
-  compressor.release.value = 0.18
+  audioCtx = new Ctx();
 
-  masterGain = audioCtx.createGain()
-  masterGain.gain.value = MASTER_GAIN
+  compressor = audioCtx.createDynamicsCompressor();
+  compressor.threshold.value = -14;
+  compressor.knee.value = 10;
+  compressor.ratio.value = 5;
+  compressor.attack.value = 0.003;
+  compressor.release.value = 0.22;
 
-  masterGain.connect(compressor)
-  compressor.connect(audioCtx.destination)
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = MASTER_GAIN;
 
-  const bufferSize = audioCtx.sampleRate * 1.2
-  noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate)
-  const data = noiseBuffer.getChannelData(0)
-  for (let i = 0; i < bufferSize; i++) {
-    data[i] = Math.random() * 2 - 1
+  masterGain.connect(compressor);
+  compressor.connect(audioCtx.destination);
+
+  const sampleCount = Math.floor(audioCtx.sampleRate * 1.2);
+  noiseBuffer = audioCtx.createBuffer(1, sampleCount, audioCtx.sampleRate);
+  const data = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < sampleCount; i++) {
+    data[i] = Math.random() * 2 - 1;
   }
 
-  return audioCtx
+  return audioCtx;
 }
 
 function resumeAudio() {
-  if (!audioCtx) return
+  if (!audioCtx) return;
   if (audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {})
+    audioCtx.resume().catch(() => {});
   }
 }
 
@@ -52,129 +52,236 @@ function resolveType(typeOrPalette) {
     gold: 'goldBrocade',
     violet: 'violetHalo',
     coral: 'chrysanthemumShift',
+  };
+  return alias[typeOrPalette] ?? typeOrPalette;
+}
+
+function createVoiceOut(pan) {
+  const voiceOut = audioCtx.createGain();
+  try {
+    if (audioCtx.createStereoPanner) {
+      const panner = audioCtx.createStereoPanner();
+      panner.pan.value = pan;
+      voiceOut.connect(panner);
+      panner.connect(masterGain);
+      return voiceOut;
+    }
+  } catch {
+    // Fallback to direct masterGain connection.
   }
-  return alias[typeOrPalette] ?? typeOrPalette
+  voiceOut.connect(masterGain);
+  return voiceOut;
+}
+
+function getNoiseOffset(duration) {
+  const maxOffset = Math.max(0, noiseBuffer.duration - duration - 0.02);
+  return Math.random() * maxOffset;
 }
 
 function playExplosion(xRatio = 0.5, intensity = 1, typeOrPalette = 'chrysanthemumShift') {
-  resumeAudio()
-  if (!audioCtx || !masterGain || !noiseBuffer) return
+  resumeAudio();
+  if (!audioCtx || !masterGain || !noiseBuffer) return;
 
-  const now = audioCtx.currentTime
-  const type = resolveType(typeOrPalette)
-  const level = Math.max(0, Math.min(1, intensity))
-  const pan = Math.max(-0.85, Math.min(0.85, (xRatio - 0.5) * 1.3))
-  const baseGain = 0.18 * level
+  const now = audioCtx.currentTime;
+  const type = resolveType(typeOrPalette);
+  const level = clamp(intensity, 0.25, 1.45);
+  const pan = clamp((xRatio - 0.5) * 1.3, -0.85, 0.85);
+  const baseGain = 0.24 * level;
+  const voiceOut = createVoiceOut(pan);
 
-  function createVoice() {
-    const voiceGain = audioCtx.createGain()
-    try {
-      const panner = audioCtx.createStereoPanner()
-      panner.pan.value = pan
-      voiceGain.connect(panner)
-      panner.connect(masterGain)
-    } catch (e) {
-      voiceGain.connect(masterGain)
-    }
-    return voiceGain
-  }
-
+  // Layer 1: deep boom
   {
-    const duration = 0.28 + Math.random() * 0.14
-    const jitter = 1 + (Math.random() * 0.24 - 0.12)
-    const startFreq = 88 * jitter
-    const endFreq = Math.max(31, MIN_EV)
+    const duration = 0.42 + Math.random() * 0.23;
+    const jitter = 1 + (Math.random() * 0.24 - 0.12);
+    const startFreq = 96 * jitter;
+    const endFreq = Math.max(28, MIN_EV);
 
-    const voiceGain = createVoice()
-    const osc = audioCtx.createOscillator()
-    osc.type = 'sine'
-    osc.connect(voiceGain)
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    const gain = audioCtx.createGain();
 
-    osc.frequency.setValueAtTime(startFreq, now)
-    osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration)
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
 
-    voiceGain.gain.setValueAtTime(baseGain * 0.35, now)
-    voiceGain.gain.exponentialRampToValueAtTime(MIN_EV, now + duration)
+    gain.gain.setValueAtTime(Math.max(baseGain * 0.62, MIN_EV), now);
+    gain.gain.exponentialRampToValueAtTime(MIN_EV, now + duration);
 
-    osc.start(now)
-    osc.stop(now + duration)
+    osc.connect(gain);
+    gain.connect(voiceOut);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
   }
 
+  // Layer 2: crack transient ("DUAR!")
   {
-    const duration = 0.36
-    const voiceGain = createVoice()
-    const noise = audioCtx.createBufferSource()
-    noise.buffer = noiseBuffer
+    const duration = 0.07;
+    const crack = audioCtx.createBufferSource();
+    crack.buffer = noiseBuffer;
+    const offset = getNoiseOffset(duration);
 
-    const filter = audioCtx.createBiquadFilter()
-    filter.type = 'lowpass'
-    filter.frequency.setValueAtTime(750 + Math.random() * 550, now)
-    filter.frequency.exponentialRampToValueAtTime(Math.max(180, MIN_EV), now + duration)
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(900 + Math.random() * 1300, now);
+    filter.Q.value = 1.2;
 
-    noise.connect(filter)
-    filter.connect(voiceGain)
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(Math.max(baseGain * 0.85, MIN_EV), now);
+    gain.gain.exponentialRampToValueAtTime(MIN_EV, now + duration);
 
-    voiceGain.gain.setValueAtTime(baseGain * 0.45, now)
-    voiceGain.gain.exponentialRampToValueAtTime(MIN_EV, now + duration)
+    crack.connect(filter);
+    filter.connect(gain);
+    gain.connect(voiceOut);
 
-    noise.start(now)
-    noise.stop(now + duration)
+    crack.start(now, offset, duration);
+    crack.stop(now + duration + 0.01);
   }
 
-  const isCrackleType =
-    type === 'chrysanthemumShift' || type === 'crimsonMine' || type === 'coral'
-  if (isCrackleType && level >= 0.75) {
-    const crackleCount = 3 + Math.floor(Math.random() * 4)
+  // Layer 3: tail rumble
+  {
+    const duration = 0.7 + Math.random() * 0.45;
+    const tail = audioCtx.createBufferSource();
+    tail.buffer = noiseBuffer;
+    const offset = getNoiseOffset(duration);
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(850 + Math.random() * 550, now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(130, MIN_EV), now + duration);
+
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(Math.max(baseGain * 0.56, MIN_EV), now);
+    gain.gain.exponentialRampToValueAtTime(MIN_EV, now + duration);
+
+    tail.connect(filter);
+    filter.connect(gain);
+    gain.connect(voiceOut);
+
+    tail.start(now, offset, duration);
+    tail.stop(now + duration + 0.02);
+  }
+
+  // Layer 4: firecracker crackle micro-pops
+  if (level >= 0.7) {
+    const crackleCount = 5 + Math.floor(Math.random() * 6);
     for (let i = 0; i < crackleCount; i++) {
-      const delay = 0.38 + Math.random() * 0.56
-      const popDuration = 0.015 + Math.random() * 0.015
-      const popFreq = 1800 + Math.random() * 1800
+      const delay = 0.25 + Math.random() * 0.8;
+      const popDuration = 0.015 + Math.random() * 0.02;
+      const popFreq = 1600 + Math.random() * 2200;
 
-      const voiceGain = createVoice()
-      const click = audioCtx.createBufferSource()
-      click.buffer = noiseBuffer
-      const offset = Math.max(1, Math.floor(Math.random() * (noiseBuffer.length - audioCtx.sampleRate * popDuration)))
+      const pop = audioCtx.createBufferSource();
+      pop.buffer = noiseBuffer;
+      const offset = getNoiseOffset(popDuration);
 
-      const filter = audioCtx.createBiquadFilter()
-      filter.type = 'bandpass'
-      filter.frequency.value = popFreq
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = popFreq;
+      filter.Q.value = 1.6;
 
-      const clickGain = audioCtx.createGain()
-      clickGain.gain.setValueAtTime(baseGain * 0.2, now + delay)
-      clickGain.gain.exponentialRampToValueAtTime(MIN_EV, now + delay + popDuration)
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(Math.max(baseGain * 0.28, MIN_EV), now + delay);
+      gain.gain.exponentialRampToValueAtTime(MIN_EV, now + delay + popDuration);
 
-      click.connect(filter)
-      filter.connect(clickGain)
-      clickGain.connect(voiceGain)
+      pop.connect(filter);
+      filter.connect(gain);
+      gain.connect(voiceOut);
 
-      click.start(now + delay, offset, popDuration)
-      click.stop(now + delay + popDuration)
+      pop.start(now + delay, offset, popDuration);
+      pop.stop(now + delay + popDuration + 0.01);
     }
   }
 
+  // Special whoosh for fanBouquet
   if (type === 'fanBouquet') {
-    const duration = 0.14
-    const voiceGain = createVoice()
-    const whoosh = audioCtx.createBufferSource()
-    whoosh.buffer = noiseBuffer
-    const whooshOffset = Math.max(1, Math.floor(Math.random() * (noiseBuffer.length - audioCtx.sampleRate * duration)))
+    const duration = 0.14;
+    const whoosh = audioCtx.createBufferSource();
+    whoosh.buffer = noiseBuffer;
+    const offset = getNoiseOffset(duration);
 
-    const filter = audioCtx.createBiquadFilter()
-    filter.type = 'bandpass'
-    filter.frequency.setValueAtTime(450, now)
-    filter.frequency.exponentialRampToValueAtTime(Math.max(1300, MIN_EV), now + duration)
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(450, now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(1300, MIN_EV), now + duration);
 
-    const whooshGain = audioCtx.createGain()
-    whooshGain.gain.setValueAtTime(baseGain * 0.3, now)
-    whooshGain.gain.exponentialRampToValueAtTime(MIN_EV, now + duration)
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(Math.max(baseGain * 0.34, MIN_EV), now);
+    gain.gain.exponentialRampToValueAtTime(MIN_EV, now + duration);
 
-    whoosh.connect(filter)
-    filter.connect(whooshGain)
-    whooshGain.connect(voiceGain)
+    whoosh.connect(filter);
+    filter.connect(gain);
+    gain.connect(voiceOut);
 
-    whoosh.start(now, whooshOffset, duration)
-    whoosh.stop(now + duration)
+    whoosh.start(now, offset, duration);
+    whoosh.stop(now + duration + 0.01);
   }
 }
 
-export { initAudio, resumeAudio, playExplosion }
+function playFirecrackerRumble(durationSec = 2.8, intensity = 1) {
+  resumeAudio();
+  if (!audioCtx || !masterGain || !noiseBuffer) return;
+
+  const now = audioCtx.currentTime;
+  const level = clamp(intensity, 0.25, 1.45);
+  const fadeIn = 0.18;
+  const fadeOut = 0.8;
+  const totalDur = Math.max(fadeIn + fadeOut + 0.1, durationSec);
+  const sustainEnd = now + totalDur - fadeOut;
+
+  // Low rumble bed
+  {
+    const bed = audioCtx.createBufferSource();
+    bed.buffer = noiseBuffer;
+    bed.loop = true;
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(260 + Math.random() * 160, now);
+
+    const gain = audioCtx.createGain();
+    const peakGain = Math.max(0.18 * level, MIN_EV);
+    gain.gain.setValueAtTime(MIN_EV, now);
+    gain.gain.exponentialRampToValueAtTime(peakGain, now + fadeIn);
+    gain.gain.setValueAtTime(peakGain, sustainEnd);
+    gain.gain.exponentialRampToValueAtTime(MIN_EV, now + totalDur);
+
+    bed.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+
+    bed.start(now);
+    bed.stop(now + totalDur + 0.05);
+  }
+
+  // Dense firecracker pop volley
+  const popCount = Math.max(1, Math.round(durationSec * 9));
+  for (let i = 0; i < popCount; i++) {
+    const delay = Math.random() * durationSec;
+    const popDuration = 0.018 + Math.random() * 0.027;
+    const popFreq = 1200 + Math.random() * 2600;
+    const pan = -0.8 + Math.random() * 1.6;
+    const popVoice = createVoiceOut(pan);
+
+    const pop = audioCtx.createBufferSource();
+    pop.buffer = noiseBuffer;
+    const offset = getNoiseOffset(popDuration);
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = popFreq;
+    filter.Q.value = 1.4;
+
+    const gain = audioCtx.createGain();
+    const popGain = Math.max((0.12 + Math.random() * 0.14) * level, MIN_EV);
+    gain.gain.setValueAtTime(popGain, now + delay);
+    gain.gain.exponentialRampToValueAtTime(MIN_EV, now + delay + popDuration);
+
+    pop.connect(filter);
+    filter.connect(gain);
+    gain.connect(popVoice);
+
+    pop.start(now + delay, offset, popDuration);
+    pop.stop(now + delay + popDuration + 0.01);
+  }
+}
+
+export { initAudio, resumeAudio, playExplosion, playFirecrackerRumble };

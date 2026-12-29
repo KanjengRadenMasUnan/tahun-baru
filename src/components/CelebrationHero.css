@@ -1,5 +1,3 @@
-/* CelebrationHero component styles */
-
 .celebration-hero {
   position: relative;
   z-index: 30;
@@ -9,10 +7,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding-top: 100px;
-  padding-left: 24px;
-  padding-right: 24px;
-  padding-bottom: 40px;
+  padding: 96px 24px 96px;
   pointer-events: none;
 }
 
@@ -20,11 +15,7 @@
   position: fixed;
   inset: 0;
   z-index: 0;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(11, 6, 41, 0.55) 0%,
-    rgba(11, 6, 41, 0) 68%
-  );
+  background: radial-gradient(ellipse at center, rgba(9, 5, 34, 0.42) 0%, rgba(9, 5, 34, 0) 62%);
   pointer-events: none;
 }
 
@@ -33,13 +24,7 @@
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  opacity: 0.08;
   transition: opacity 0.55s ease;
-  background: radial-gradient(
-    ellipse at center,
-    var(--ambient-tint, transparent),
-    transparent 70%
-  );
 }
 
 .celebration-content {
@@ -97,89 +82,77 @@
   line-height: 0.96;
   letter-spacing: -0.015em;
   background:
-    linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.5) 25%, transparent 50%),
-    linear-gradient(
-      180deg,
-      #ffffff 0%,
-      #f1f2f9 38%,
-      #bec3d6 60%,
-      #f7f8fc 100%
-    );
-  background-size: 200% 100%, 100% 100%;
+    linear-gradient(108deg, transparent 34%, rgba(255, 255, 255, 0.88) 50%, transparent 66%),
+    linear-gradient(180deg, #ffffff 0%, #eef0f7 38%, #aeb5cb 58%, #f7f8fc 100%);
+  background-size: 260% 100%, 100% 100%;
   background-repeat: no-repeat;
-  background-position: -100% 0, 0 0;
+  background-position: 100% 0, 0 0;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-  filter: drop-shadow(0 0 20px rgba(255, 255, 255, 0.3));
+  filter: drop-shadow(0 8px 28px rgba(8, 4, 34, 0.55));
   position: relative;
   z-index: 1;
   animation: yearSheen 6s ease-in-out infinite;
 }
 
 @keyframes yearSheen {
-  0%,
-  100% {
-    background-position: -100% 0, 0 0;
-  }
-  40% {
-    background-position: 200% 0, 0 0;
-  }
-  60% {
-    background-position: 200% 0, 0 0;
-  }
+  0% { background-position: 100% 0, 0 0; }
+  42%, 100% { background-position: 0 0, 0 0; }
 }
 
 .star-flare {
   position: absolute;
   opacity: 0.9;
-  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.6));
+  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.95))
+    drop-shadow(0 0 18px rgba(210, 196, 255, 0.65));
   animation: starPulse 4s ease-in-out infinite;
   z-index: 2;
 }
 
 .star-flare--top-left {
-  width: 20px;
-  height: 20px;
-  top: -10px;
+  width: 34px;
+  height: 34px;
+  top: -6px;
   left: -10px;
   animation-delay: 0s;
 }
 
 .star-flare--mid {
-  width: 16px;
-  height: 16px;
-  top: 25%;
-  left: 42%;
+  width: 24px;
+  height: 24px;
+  top: 18%;
+  left: 48%;
   animation-delay: 1.3s;
 }
 
 .star-flare--bottom-right {
-  width: 24px;
-  height: 24px;
-  bottom: -12px;
-  right: -12px;
+  width: 40px;
+  height: 40px;
+  bottom: -10px;
+  right: -14px;
   animation-delay: 2.6s;
 }
 
 @keyframes starPulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  50% {
-    transform: scale(1.15);
-    opacity: 1;
-  }
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.15); opacity: 1; }
 }
 
 .celebration-footer {
+  position: fixed;
+  bottom: 28px;
+  left: 0;
+  right: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  margin-top: 40px;
+  margin-top: 0;
+  pointer-events: none;
+}
+
+.celebration-footer .footer-link {
   pointer-events: auto;
 }
 
@@ -207,72 +180,35 @@
   transition: color 0.2s ease;
 }
 
-.footer-link:hover {
-  color: #ffffff;
+.footer-link:hover { color: #ffffff; }
+
+.celebration-hero { opacity: 0; }
+.celebration-hero--entered { animation: celebrationReveal 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.celebration-title,
+.celebration-message,
+.celebration-year,
+.celebration-footer { opacity: 0; transform: translateY(20px); }
+.celebration-hero--entered .celebration-title { animation: celebrationItem 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.1s; }
+.celebration-hero--entered .celebration-message { animation: celebrationItem 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.35s; }
+.celebration-hero--entered .celebration-year { animation: celebrationItem 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.6s; }
+.celebration-hero--entered .celebration-footer { animation: celebrationItem 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.85s; }
+
+@keyframes celebrationReveal { from { opacity: 0; } to { opacity: 1; } }
+@keyframes celebrationItem { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (max-width: 480px) {
+  .star-flare--top-left { width: 26px; height: 26px; top: -4px; left: -6px; }
+  .star-flare--mid { width: 18px; height: 18px; top: 20%; left: 46%; }
+  .star-flare--bottom-right { width: 30px; height: 30px; bottom: -6px; right: -8px; }
 }
 
-/* Staggered reveal animation */
-.celebration-hero {
-  opacity: 0;
-}
-
-.celebration-hero--entered {
-  animation: celebrationReveal 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.celebration-title {
-  opacity: 0;
-  transform: translateY(20px);
-}
-
-.celebration-hero--entered .celebration-title {
-  animation: celebrationItem 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.1s;
-}
-
-.celebration-message {
-  opacity: 0;
-  transform: translateY(20px);
-}
-
-.celebration-hero--entered .celebration-message {
-  animation: celebrationItem 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.35s;
-}
-
-.celebration-year {
-  opacity: 0;
-  transform: translateY(20px);
-}
-
-.celebration-hero--entered .celebration-year {
-  animation: celebrationItem 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.6s;
-}
-
-.celebration-footer {
-  opacity: 0;
-  transform: translateY(20px);
-}
-
-.celebration-hero--entered .celebration-footer {
-  animation: celebrationItem 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.85s;
-}
-
-@keyframes celebrationReveal {
-  from {
-    opacity: 0;
+@media (max-height: 640px) {
+  .celebration-hero {
+    padding: 88px 24px 32px;
   }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes celebrationItem {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+  .celebration-footer {
+    position: static;
+    margin-top: 24px;
   }
 }
 
@@ -282,18 +218,14 @@
   .celebration-message,
   .celebration-year,
   .celebration-footer,
-  .star-flare {
+  .star-flare,
+  .year-digits {
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
     filter: none !important;
   }
-  .celebration-ambient-halo {
-    animation: none !important;
-    transition: none !important;
-    opacity: 0.08 !important;
-    transform: none !important;
-    filter: none !important;
-  }
+  .celebration-ambient-halo { opacity: 0 !important; transition: none !important; }
 }
+

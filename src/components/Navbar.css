@@ -74,6 +74,7 @@
   padding: 8px 20px;
   background: transparent;
   color: #ffffff;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -140,10 +141,6 @@
 }
 
 .nav-btn--rayakan--drawer {
-  margin-top: 8px;
-}
-
-.nav-btn--audio--drawer {
   margin-top: 8px;
 }
 

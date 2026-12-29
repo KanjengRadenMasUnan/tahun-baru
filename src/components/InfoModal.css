@@ -51,6 +51,11 @@
   cursor: pointer;
   padding: 6px;
   line-height: 1;
+  transition: color 0.2s ease;
+}
+
+.info-modal-close:hover {
+  color: #ffffff;
 }
 
 .info-modal-close-icon {
@@ -228,6 +233,12 @@
 .info-modal-btn--salvo:hover {
   background: rgba(255, 255, 255, 0.1);
   border-color: #ffffff;
+}
+
+@media (max-width: 480px) {
+  .info-modal-actions {
+    flex-direction: column;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

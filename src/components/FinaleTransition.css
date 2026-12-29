@@ -23,6 +23,7 @@
   );
   opacity: 0;
   animation: finaleFlash 0.6s ease-out forwards;
+  animation-delay: 550ms;
   pointer-events: none;
 }
 
@@ -32,68 +33,6 @@
   }
   50% {
     opacity: 0.55;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-.finale-text {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 1;
-  pointer-events: auto;
-  font-family: var(--font-serif);
-  font-weight: 600;
-  letter-spacing: 0.5em;
-  text-transform: uppercase;
-  color: var(--text);
-  margin: 0;
-  white-space: nowrap;
-}
-
-.finale-text--countdown {
-  font-size: clamp(2rem, 8vw, 4rem);
-  animation: finaleTextOut 1.8s ease-out forwards 400ms;
-}
-
-.finale-text--welcome {
-  font-size: clamp(2rem, 8vw, 4rem);
-  opacity: 0;
-  animation: finaleTextIn 1.8s ease-out forwards 400ms, finaleWelcomeFade 0.6s ease-out forwards 4000ms;
-}
-
-@keyframes finaleTextOut {
-  0% {
-    opacity: 1;
-    filter: blur(0);
-    transform: translate(-50%, -50%) scale(1);
-  }
-  100% {
-    opacity: 0;
-    filter: blur(14px);
-    transform: translate(-50%, -50%) scale(0.92);
-  }
-}
-
-@keyframes finaleTextIn {
-  0% {
-    opacity: 0;
-    filter: blur(14px);
-    transform: translate(-50%, -50%) scale(1.1);
-  }
-  100% {
-    opacity: 1;
-    filter: blur(0);
-    transform: translate(-50%, -50%) scale(1);
-  }
-}
-
-@keyframes finaleWelcomeFade {
-  0% {
-    opacity: 1;
   }
   100% {
     opacity: 0;
@@ -111,11 +50,12 @@
   transform: translate(-50%, -50%) scale(0);
   opacity: 0;
   animation: finaleShockwave 1.8s ease-out forwards;
+  animation-delay: 550ms;
   pointer-events: none;
 }
 
 .finale-shockwave--2 {
-  animation-delay: 250ms;
+  animation-delay: 800ms;
   border-color: rgba(240, 98, 146, 0.4);
 }
 
@@ -148,7 +88,7 @@
   );
   opacity: 0;
   filter: blur(24px);
-  animation: finaleGlow 1.8s ease-in-out forwards 2400ms;
+  animation: finaleGlow 1.35s ease-in-out forwards 550ms;
   pointer-events: none;
 }
 
@@ -201,19 +141,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .finale-flash,
-  .finale-text--countdown,
   .finale-shockwave,
   .finale-glow {
     animation: none;
     opacity: 0;
     filter: none;
     transform: none;
-  }
-  .finale-text--welcome {
-    animation: none;
-    opacity: 1;
-    filter: none;
-    transform: translate(-50%, -50%);
   }
   .finale-skip-btn {
     transition: none;

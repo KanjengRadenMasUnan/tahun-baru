@@ -1,0 +1,71 @@
+.city-video-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 1.4s;
+  will-change: opacity;
+}
+
+.city-video-bg--visible {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+
+.city-video-el {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.72;
+  filter: brightness(0.76) contrast(1.1) saturate(1.12);
+  transform: scale(1.03);
+  will-change: transform;
+}
+
+.city-video-bg--visible .city-video-el {
+  animation: cityDroneZoom 26s ease-in-out infinite alternate;
+}
+
+@keyframes cityDroneZoom {
+  from {
+    transform: scale(1.03);
+  }
+  to {
+    transform: scale(1.09);
+  }
+}
+
+.city-video-overlay {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at center, transparent 40%, rgba(5, 3, 24, 0.56) 100%),
+    linear-gradient(
+      180deg,
+      rgba(5, 3, 24, 0.64) 0%,
+      rgba(16, 8, 52, 0.44) 52%,
+      rgba(5, 3, 24, 0.8) 100%
+    );
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .city-video-bg,
+  .city-video-bg--visible {
+    transition: opacity 0.2s ease;
+  }
+
+  .city-video-el,
+  .city-video-bg--visible .city-video-el {
+    animation: none;
+    transform: scale(1.03);
+  }
+}
