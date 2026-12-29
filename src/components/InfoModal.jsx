@@ -28,6 +28,7 @@ function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSal
   const [wishes, setWishes] = useState(() => loadWishes());
   const [input, setInput] = useState('');
   const [toast, setToast] = useState(false);
+  const toastTimerRef = useRef(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -44,6 +45,15 @@ function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSal
     }
   }, [mode, isOpen]);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const handleSubmit = useCallback(
     (e) => {
       e.preventDefault();
@@ -54,7 +64,13 @@ function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSal
       saveWishes(next);
       setInput('');
       setToast(true);
-      setTimeout(() => setToast(false), 2000);
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = setTimeout(() => {
+        setToast(false);
+        toastTimerRef.current = null;
+      }, 2000);
       if (onWishSent) onWishSent();
     },
     [input, wishes, onWishSent]
@@ -74,8 +90,8 @@ function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSal
   if (!isOpen) return null;
 
   return (
-    <div className="info-modal-overlay" onClick={onClose} aria-hidden="true">
-      <div className="info-modal" onClick={(e) => e.stopPropagation()}>
+    <div className="info-modal-overlay" onClick={onClose}>
+      <div className="info-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <button
           type="button"
           className="info-modal-close"

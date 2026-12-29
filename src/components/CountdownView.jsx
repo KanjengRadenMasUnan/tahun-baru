@@ -18,30 +18,36 @@ function CountdownView({
   const [time, setTime] = useState(() => getTimeLeft(targetMs));
   const intervalRef = useRef(null);
   const completeCalledRef = useRef(false);
+  const targetMsRef = useRef(targetMs);
 
   // Reset guard saat target berubah (misal tombol Uji 5 Detik)
   useEffect(() => {
     completeCalledRef.current = false;
+    targetMsRef.current = targetMs;
   }, [targetMs]);
 
   const startTimer = useCallback(() => {
     if (intervalRef.current) clearInterval(intervalRef.current);
+    setTime(getTimeLeft(targetMsRef.current));
     intervalRef.current = setInterval(() => {
-      const t = getTimeLeft(targetMs);
+      const t = getTimeLeft(targetMsRef.current);
       setTime(t);
-      if (t.total <= 0 && !completeCalledRef.current) {
-        completeCalledRef.current = true;
-        if (onComplete) onComplete();
+      if (t.total <= 0) {
+        clearInterval(intervalRef.current);
+        if (!completeCalledRef.current) {
+          completeCalledRef.current = true;
+          if (onComplete) onComplete();
+        }
       }
     }, 1000);
-  }, [targetMs, onComplete]);
+  }, [onComplete]);
 
   useEffect(() => {
     startTimer();
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [startTimer]);
+  }, [startTimer, targetMs]);
 
   const handleToggleAudio = useCallback(
     (e) => {
@@ -105,6 +111,7 @@ function CountdownView({
             </div>
             <div className="label">JAM</div>
           </div>
+          <div className="sep">:</div>
           <div className="countdown-col">
             <div className="digit" key={time.minutes}>
               {pad2(time.minutes)}

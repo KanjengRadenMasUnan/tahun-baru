@@ -6,6 +6,8 @@ function FinaleTransition({ onFinaleEnd, onSkip }) {
   const endedRef = useRef(false);
 
   useEffect(() => {
+    timersRef.current = [];
+    endedRef.current = false;
     const endTimer = setTimeout(() => {
       if (!endedRef.current) {
         endedRef.current = true;
@@ -46,8 +48,8 @@ function FinaleTransition({ onFinaleEnd, onSkip }) {
         WELCOME
       </div>
 
-      <div className="finale-shockwave" aria-hidden="true" />
-      <div className="finale-shockwave" aria-hidden="true" />
+      <div className="finale-shockwave finale-shockwave--1" aria-hidden="true" />
+      <div className="finale-shockwave finale-shockwave--2" aria-hidden="true" />
 
       <div className="finale-glow" aria-hidden="true" />
 

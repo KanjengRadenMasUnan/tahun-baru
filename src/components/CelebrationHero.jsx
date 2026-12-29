@@ -1,24 +1,36 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import './CelebrationHero.css';
 
-function CelebrationHero({ onReplayCountdown, phase }) {
-  const enteredRef = useRef(false);
+const TINT_MAP = {
+  gold: '#fbbf24',
+  violet: '#7c3aed',
+  coral: '#f06292',
+};
+
+function CelebrationHero({ onReplayCountdown, phase, flashTint = null }) {
+  const [entered, setEntered] = useState(false);
 
   useEffect(() => {
     if (phase !== 'celebration') {
-      enteredRef.current = false;
+      setEntered(false);
       return;
     }
-    if (enteredRef.current) return;
-    enteredRef.current = true;
+    const raf = requestAnimationFrame(() => {
+      setEntered(true);
+    });
+    return () => cancelAnimationFrame(raf);
   }, [phase]);
+
+  const tintColor = flashTint ? TINT_MAP[flashTint] : 'transparent';
 
   return (
     <section
-      className={`celebration-hero ${enteredRef.current ? 'celebration-hero--entered' : ''}`}
+      className={`celebration-hero ${entered ? 'celebration-hero--entered' : ''}`}
       aria-label="Sambutan tahun baru"
+      style={{ '--ambient-tint': tintColor }}
     >
       <div className="celebration-scrim" aria-hidden="true" />
+      <div className="celebration-ambient-halo" aria-hidden="true" />
 
       <div className="celebration-content">
         <h1 className="celebration-title">
@@ -38,7 +50,7 @@ function CelebrationHero({ onReplayCountdown, phase }) {
             aria-hidden="true"
           >
             <path
-              d="M12 2 L13.09 8.16 L19.64 8.74 L15 12.5 L17.64 18.77 L12 15.55 L6.36 18.77 L9 12.5 L4.36 8.74 L10.91 8.16 L12 2 Z"
+              d="M12 0 L14.1 9.9 L24 12 L14.1 14.1 L12 24 L9.9 14.1 L0 12 L9.9 9.9 Z"
               fill="#ffffff"
             />
           </svg>
@@ -49,7 +61,7 @@ function CelebrationHero({ onReplayCountdown, phase }) {
             aria-hidden="true"
           >
             <path
-              d="M10 1.67 L10.82 5.63 L14.27 6.04 L11.39 9.21 L13.02 13.17 L10 10.83 L6.98 13.17 L8.61 9.21 L5.73 6.04 L9.18 5.63 L10 1.67 Z"
+              d="M10 0 L11.75 8.25 L20 10 L11.75 11.75 L10 20 L8.25 11.75 L0 10 L8.25 8.25 Z"
               fill="#ffffff"
             />
           </svg>
@@ -59,18 +71,18 @@ function CelebrationHero({ onReplayCountdown, phase }) {
             aria-hidden="true"
           >
             <path
-              d="M14 2.33 L15.15 7.88 L20.09 8.46 L15.95 12.89 L18.47 18.44 L14 15.17 L9.53 18.44 L12.05 12.89 L7.91 8.46 L12.85 7.88 L14 2.33 Z"
+              d="M14 0 L16.45 11.55 L28 14 L16.45 16.45 L14 28 L11.55 16.45 L0 14 L11.55 11.55 Z"
               fill="#ffffff"
             />
           </svg>
         </div>
+      </div>
 
-        <div className="celebration-footer">
-          <span className="footer-hint">Ketuk langit untuk menyalakan kembang api</span>
-          <button type="button" className="footer-link" onClick={onReplayCountdown}>
-            Ulangi Hitung Mundur
-          </button>
-        </div>
+      <div className="celebration-footer">
+        <span className="footer-hint">Ketuk langit untuk menyalakan kembang api</span>
+        <button type="button" className="footer-link" onClick={onReplayCountdown}>
+          Ulangi Hitung Mundur
+        </button>
       </div>
     </section>
   );

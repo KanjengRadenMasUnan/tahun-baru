@@ -9,6 +9,7 @@
 
 html {
   height: 100%;
+  background-color: #050318;
   overflow-x: hidden;
 }
 
@@ -21,6 +22,7 @@ body {
   letter-spacing: 0.18px;
   color: var(--text);
   background: var(--bg);
+  background-attachment: fixed;
   color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -30,18 +32,18 @@ body {
 
 #root {
   width: 100%;
-  min-height: 100vh;
+  min-height: 100svh;
+  position: relative;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   background: var(--bg);
-  overflow-x: hidden;
-  padding-bottom: 90px;
 }
 
 /* CSS variables - tema ungu-indigo malam */
 :root {
   /* Background radial gradient (tengah bawah-tengah ke tepi) */
-  --bg: radial-gradient(circle at center bottom, #1e0d4a, #0b0629, #050318);
+  --bg: radial-gradient(ellipse 85% 75% at 50% 62%, #1e0d4a 0%, #0b0629 48%, #050318 100%);
   --bg-secondary: #0c1430;
 
   /* Teks */
@@ -54,6 +56,9 @@ body {
   --accent-magenta-end: #7c3aed;
   --accent-coral-start: #ffb85c;
   --accent-coral-end: #f06292;
+  --accent-gold: #ffb85c;
+  --accent-cyan: #38bdf8;
+  --accent-magenta: #e83ed6;
 
   /* Confetti */
   --confetti-1: #f59e0b;
@@ -78,11 +83,11 @@ body {
 
   /* Gradient tahun metalik */
   --year-gradient: linear-gradient(
-    90deg,
-    #ffffff,
-    #eef0f7,
-    #bfc4d6,
-    #f7f8fc
+    180deg,
+    #ffffff 0%,
+    #f1f2f9 42%,
+    #bfc5d8 64%,
+    #f7f8fc 100%
   );
 
   /* Shadow */
@@ -115,12 +120,12 @@ body {
 
 /* Global polish */
 ::selection {
-  background: var(--accent-gold);
-  color: #040714;
+  background: #e83ed6;
+  color: #ffffff;
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-cyan);
+  outline: 2px solid #ffb85c;
   outline-offset: 2px;
 }
 
@@ -154,4 +159,40 @@ body {
 
 .app-shell {
   animation: pageFadeIn 0.6s ease-out forwards;
+}
+
+/* Wish toast - pill notifikasi fixed di tengah atas */
+.wish-toast {
+  position: fixed;
+  top: 88px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(30, 13, 74, 0.75);
+  border: 1px solid rgba(255, 184, 92, 0.35);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  animation: wishToastEnter 0.5s ease-out forwards;
+  opacity: 0;
+}
+
+@keyframes wishToastEnter {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
 }

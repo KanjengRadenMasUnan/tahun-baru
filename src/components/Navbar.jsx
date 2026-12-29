@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react';
 import { Volume2, VolumeX, Menu, X } from 'lucide-react';
 import './Navbar.css';
 
-function Navbar({ audioEnabled, onToggleAudio, onSalvo, onOpenInfo, onWishSent, onTestFiveSeconds }) {
+function Navbar({ audioEnabled, onToggleAudio, onSalvo, onOpenInfo }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const handleToggleMenu = useCallback(() => setIsMenuOpen((prev) => !prev), []);
@@ -13,7 +13,7 @@ function Navbar({ audioEnabled, onToggleAudio, onSalvo, onOpenInfo, onWishSent, 
       <div className="navbar-brand">NYE 2027</div>
 
       <div className="navbar-desktop">
-        <a href="#" className="nav-link">HOME</a>
+        <a href="#" className="nav-link" onClick={(e) => { e.preventDefault(); handleCloseMenu(); }}>HOME</a>
         <a href="#" className="nav-link" onClick={(e) => { e.preventDefault(); onOpenInfo?.('harapan'); }}>HARAPAN</a>
         <a href="#" className="nav-link" onClick={(e) => { e.preventDefault(); onOpenInfo?.('momen'); }}>MOMEN</a>
         <button type="button" className="nav-btn nav-btn--rayakan" onClick={onSalvo}>
@@ -52,9 +52,9 @@ function Navbar({ audioEnabled, onToggleAudio, onSalvo, onOpenInfo, onWishSent, 
       {isMenuOpen && (
         <div className="navbar-drawer" onClick={handleCloseMenu}>
           <div className="navbar-drawer-panel" onClick={(e) => e.stopPropagation()}>
-            <a href="#" className="nav-link nav-link--drawer" onClick={handleCloseMenu}>HOME</a>
-            <a href="#" className="nav-link nav-link--drawer" onClick={() => { handleCloseMenu(); onOpenInfo?.('harapan'); }}>HARAPAN</a>
-            <a href="#" className="nav-link nav-link--drawer" onClick={() => { handleCloseMenu(); onOpenInfo?.('momen'); }}>MOMEN</a>
+            <a href="#" className="nav-link nav-link--drawer" onClick={(e) => { e.preventDefault(); handleCloseMenu(); }}>HOME</a>
+            <a href="#" className="nav-link nav-link--drawer" onClick={(e) => { e.preventDefault(); handleCloseMenu(); onOpenInfo?.('harapan'); }}>HARAPAN</a>
+            <a href="#" className="nav-link nav-link--drawer" onClick={(e) => { e.preventDefault(); handleCloseMenu(); onOpenInfo?.('momen'); }}>MOMEN</a>
             <button
               type="button"
               className="nav-btn nav-btn--rayakan nav-btn--rayakan--drawer"
