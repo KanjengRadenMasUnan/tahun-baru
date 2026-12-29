@@ -11,7 +11,6 @@
   --text: #ffffff;
   --text-muted: rgba(235, 230, 255, 0.72);
   --text-dim: rgba(235, 230, 255, 0.5);
-  --accent-coral-start: #ffb85c;
   --border: rgba(255, 255, 255, 0.08);
   --border-hover: rgba(255, 255, 255, 0.18);
   --glass-bg: rgba(15, 23, 42, 0.4);
@@ -31,17 +30,26 @@ body {
 }
 
 body {
+  position: relative;
+  isolation: isolate;
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
   color: var(--text);
-  background: var(--bg);
-  background-attachment: fixed;
   color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg);
+  pointer-events: none;
 }
 
 #root {

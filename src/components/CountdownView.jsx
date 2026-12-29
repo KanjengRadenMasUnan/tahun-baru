@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { getTimeLeft } from '../utils/datePhase.js';
 import './CountdownView.css';
@@ -14,8 +14,14 @@ function CountdownView({
   onComplete,
   onTestFiveSeconds,
   onSkipToCelebration,
+  onNearTarget,
 }) {
   const [time, setTime] = useState(() => getTimeLeft(targetMs));
+  const nearTargetSentRef = useRef(false);
+
+  useEffect(() => {
+    nearTargetSentRef.current = false;
+  }, [targetMs]);
 
   useEffect(() => {
     const sync = () => {
@@ -29,6 +35,10 @@ function CountdownView({
           ? prev
           : next
       );
+      if (!nearTargetSentRef.current && next.total > 0 && next.total <= 60 * 1000) {
+        nearTargetSentRef.current = true;
+        onNearTarget?.();
+      }
       return next;
     };
 
@@ -47,7 +57,7 @@ function CountdownView({
     }, 250);
 
     return () => clearInterval(interval);
-  }, [targetMs, onComplete]);
+  }, [targetMs, onComplete, onNearTarget]);
 
   const handleToggleAudio = useCallback(
     (e) => {
@@ -81,7 +91,7 @@ function CountdownView({
         <div className="logo">NYE 2027</div>
         <button
           type="button"
-          className={`audio-btn ${audioEnabled ? 'audio-on' : 'audio-off'}`}
+          className="audio-btn"
           onClick={handleToggleAudio}
           aria-label={audioEnabled ? 'Matikan suara' : 'Nyalakan suara'}
         >
@@ -118,8 +128,10 @@ function CountdownView({
           </div>
           <div className="sep">:</div>
           <div className="countdown-col">
-            <div className={`digit ${isCritical ? 'critical' : ''}`} key={time.seconds}>
-              {pad2(time.seconds)}
+            <div className={`digit-wrap${isCritical ? ' critical' : ''}`}>
+              <div className="digit" key={time.seconds}>
+                {pad2(time.seconds)}
+              </div>
             </div>
             <div className="label">DETIK</div>
           </div>

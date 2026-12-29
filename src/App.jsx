@@ -22,12 +22,13 @@ function App() {
   const [infoModal, setInfoModal] = useState(null);
   const [wishSent, setWishSent] = useState(false);
   const [flashTint, setFlashTint] = useState(null);
+  const [finaleBurstStarted, setFinaleBurstStarted] = useState(false);
+  const [videoPreload, setVideoPreload] = useState(false);
 
   const phaseRef = useRef(phase);
   const audioEnabledRef = useRef(audioEnabled);
   const wishToastTimerRef = useRef(null);
   const flashTintTimerRef = useRef(null);
-  const finaleRumbleTimerRef = useRef(null);
 
   useEffect(() => {
     phaseRef.current = phase;
@@ -47,40 +48,27 @@ function App() {
         clearTimeout(flashTintTimerRef.current);
         flashTintTimerRef.current = null;
       }
-      if (finaleRumbleTimerRef.current) {
-        clearTimeout(finaleRumbleTimerRef.current);
-        finaleRumbleTimerRef.current = null;
-      }
     };
   }, []);
 
-  const clearFinaleRumbleTimer = useCallback(() => {
-    if (finaleRumbleTimerRef.current) {
-      clearTimeout(finaleRumbleTimerRef.current);
-      finaleRumbleTimerRef.current = null;
+  const enterCelebration = useCallback((withRumble = false) => {
+    if (phaseRef.current === 'celebration') return;
+    setFinaleBurstStarted(false);
+    phaseRef.current = 'celebration';
+    setPhase('celebration');
+    if (withRumble && audioEnabledRef.current) {
+      playFirecrackerRumble(3.4, 1.2);
     }
   }, []);
 
-  const enterCelebration = useCallback(() => {
-    if (phaseRef.current === 'celebration') return;
-    clearFinaleRumbleTimer();
-    phaseRef.current = 'celebration';
-    setPhase('celebration');
-    if (audioEnabledRef.current) {
-      playFirecrackerRumble(3.4, 1.2);
-    }
-  }, [clearFinaleRumbleTimer]);
-
-  const goToCountdown = useCallback(
-    (nextTargetMs) => {
-      clearFinaleRumbleTimer();
-      phaseRef.current = 'countdown';
-      setInfoModal(null);
-      setTargetMs(nextTargetMs);
-      setPhase('countdown');
-    },
-    [clearFinaleRumbleTimer]
-  );
+  const goToCountdown = useCallback((nextTargetMs) => {
+    phaseRef.current = 'countdown';
+    setFinaleBurstStarted(false);
+    setVideoPreload(nextTargetMs - Date.now() <= 60_000);
+    setInfoModal(null);
+    setTargetMs(nextTargetMs);
+    setPhase('countdown');
+  }, []);
 
   const handleTestFiveSeconds = useCallback(() => {
     goToCountdown(Date.now() + 5000);
@@ -90,30 +78,41 @@ function App() {
     goToCountdown(TARGET_TIMESTAMP);
   }, [goToCountdown]);
 
+  const handleNearTarget = useCallback(() => {
+    setVideoPreload(true);
+  }, []);
+
   const handleFinaleStart = useCallback(() => {
     if (phaseRef.current !== 'countdown') return;
+    setFinaleBurstStarted(false);
     phaseRef.current = 'finale';
     setPhase('finale');
-    clearFinaleRumbleTimer();
-    finaleRumbleTimerRef.current = setTimeout(() => {
-      finaleRumbleTimerRef.current = null;
-      if (audioEnabledRef.current) {
-        playFirecrackerRumble(3.2, 1.25);
-      }
-    }, 550);
-  }, [clearFinaleRumbleTimer]);
+  }, []);
+
+  const handleHeroBurst = useCallback(() => {
+    if (phaseRef.current !== 'finale') return;
+    setFinaleBurstStarted(true);
+    if (audioEnabledRef.current) {
+      playFirecrackerRumble(3.2, 1.25);
+    }
+  }, []);
 
   const handleFinaleEnd = useCallback(() => {
-    enterCelebration();
+    enterCelebration(false);
   }, [enterCelebration]);
 
   const handleSkipFinale = useCallback(() => {
-    enterCelebration();
+    enterCelebration(false);
   }, [enterCelebration]);
 
   const handleSkipToCelebration = useCallback(() => {
-    enterCelebration();
+    enterCelebration(true);
   }, [enterCelebration]);
+
+  const handleHome = useCallback(() => {
+    setInfoModal(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const handleFireworkExplosion = useCallback(({ xRatio, intensity, type, palette }) => {
     if (audioEnabledRef.current) {
@@ -163,6 +162,7 @@ function App() {
   }, []);
 
   const handleFlashTint = useCallback((tint) => {
+    if (phaseRef.current !== 'celebration') return;
     setFlashTint(tint);
     if (flashTintTimerRef.current) {
       clearTimeout(flashTintTimerRef.current);
@@ -178,12 +178,16 @@ function App() {
 
   return (
     <>
-      <CityVideoBackground visible={phase === 'celebration'} />
+      <CityVideoBackground
+        visible={phase === 'celebration'}
+        shouldPreload={phase !== 'countdown' || videoPreload}
+      />
       <FireworksCanvas
         mode={visualMode}
         salvoSignal={salvoSignal}
         onExplosion={handleFireworkExplosion}
         onFlashTint={handleFlashTint}
+        onHeroBurst={handleHeroBurst}
       />
 
       {phase === 'countdown' ? (
@@ -193,10 +197,15 @@ function App() {
           targetMs={targetMs}
           onComplete={handleFinaleStart}
           onTestFiveSeconds={handleTestFiveSeconds}
+          onNearTarget={handleNearTarget}
           onSkipToCelebration={handleSkipToCelebration}
         />
       ) : phase === 'finale' ? (
-        <FinaleTransition onFinaleEnd={handleFinaleEnd} onSkip={handleSkipFinale} />
+        <FinaleTransition
+          burstStarted={finaleBurstStarted}
+          onFinaleEnd={handleFinaleEnd}
+          onSkip={handleSkipFinale}
+        />
       ) : (
         <>
           <Navbar
@@ -204,11 +213,11 @@ function App() {
             onToggleAudio={handleToggleAudio}
             onSalvo={handleSalvo}
             onOpenInfo={handleOpenInfo}
+            onHome={handleHome}
           />
           {wishSent && <div className="wish-toast">Harapan diterbangkan ✨</div>}
           <CelebrationHero
             onReplayCountdown={handleReplayCountdown}
-            phase={phase}
             flashTint={flashTint}
           />
           {infoModal && (

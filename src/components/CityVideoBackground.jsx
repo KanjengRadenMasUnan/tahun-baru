@@ -1,18 +1,35 @@
 import { useState, useEffect, useRef } from 'react';
 import './CityVideoBackground.css';
 
-function CityVideoBackground({ visible = false }) {
+const FADE_OUT_MS = 1400;
+
+function CityVideoBackground({ visible = false, shouldPreload = false }) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const videoRef = useRef(null);
   const wasVisibleRef = useRef(false);
+  const preloadedRef = useRef(false);
+  const pauseTimerRef = useRef(null);
 
   useEffect(() => {
     const video = videoRef.current;
     if (video && video.readyState >= 2) {
       setReady(true);
     }
+    return () => {
+      if (pauseTimerRef.current) {
+        clearTimeout(pauseTimerRef.current);
+        pauseTimerRef.current = null;
+      }
+    };
   }, []);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!shouldPreload || preloadedRef.current || failed || visible || !video) return;
+    preloadedRef.current = true;
+    if (video.readyState < 2) video.load();
+  }, [shouldPreload, failed, visible]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -22,14 +39,24 @@ function CityVideoBackground({ visible = false }) {
     }
 
     if (visible) {
-      if (!wasVisibleRef.current) {
+      const fadingOut = pauseTimerRef.current !== null;
+      if (fadingOut) {
+        clearTimeout(pauseTimerRef.current);
+        pauseTimerRef.current = null;
+      }
+      if (!wasVisibleRef.current && !fadingOut) {
         try {
           video.currentTime = 0;
         } catch {
-          // Ignore seek errors before media is seekable
+          // Media belum dapat di-seek.
         }
       }
       video.play().catch(() => {});
+    } else if (wasVisibleRef.current) {
+      pauseTimerRef.current = setTimeout(() => {
+        pauseTimerRef.current = null;
+        video.pause();
+      }, FADE_OUT_MS);
     } else {
       video.pause();
     }
@@ -52,7 +79,7 @@ function CityVideoBackground({ visible = false }) {
           loop
           muted
           playsInline
-          preload="auto"
+          preload={shouldPreload ? 'auto' : 'metadata'}
           onLoadedData={() => setReady(true)}
           onCanPlay={() => setReady(true)}
           onError={() => setFailed(true)}

@@ -123,25 +123,6 @@
   border-color: #ffffff;
 }
 
-.info-modal-toast {
-  font-family: var(--font-sans);
-  font-size: 0.85rem;
-  color: var(--accent-coral-start);
-  margin: 0 0 8px;
-  animation: toastFade 0.2s ease forwards;
-}
-
-@keyframes toastFade {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 .info-modal-list-title {
   font-family: var(--font-sans);
   font-size: 0.85rem;
@@ -169,6 +150,13 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
+}
+
+.info-modal-list-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .info-modal-list-item.example {
@@ -184,6 +172,7 @@
   font-size: 1.25rem;
   line-height: 1;
   padding: 0 4px;
+  flex-shrink: 0;
 }
 
 .info-modal-delete:hover {
@@ -242,8 +231,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .info-modal,
-  .info-modal-toast {
+  .info-modal {
     animation: none !important;
   }
 }

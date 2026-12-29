@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Volume2, VolumeX, Menu, X } from 'lucide-react';
 import './Navbar.css';
 
-function Navbar({ audioEnabled, onToggleAudio, onSalvo, onOpenInfo }) {
+function Navbar({ audioEnabled, onToggleAudio, onSalvo, onOpenInfo, onHome }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const handleToggleMenu = useCallback(() => setIsMenuOpen((prev) => !prev), []);
@@ -17,34 +17,48 @@ function Navbar({ audioEnabled, onToggleAudio, onSalvo, onOpenInfo }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isMenuOpen, handleCloseMenu]);
 
-  const handleNav = useCallback(
-    (e, infoMode = null) => {
-      e.preventDefault();
+  const handleHome = useCallback(() => {
+    handleCloseMenu();
+    onHome?.();
+  }, [handleCloseMenu, onHome]);
+
+  const handleInfo = useCallback(
+    (infoMode) => {
       handleCloseMenu();
-      if (infoMode) onOpenInfo?.(infoMode);
+      onOpenInfo?.(infoMode);
     },
     [handleCloseMenu, onOpenInfo]
   );
 
+  const audioButton = (
+    <button
+      type="button"
+      className="nav-btn nav-btn--audio"
+      onClick={onToggleAudio}
+      aria-label={audioEnabled ? 'Matikan suara' : 'Nyalakan suara'}
+    >
+      {audioEnabled ? <Volume2 className="nav-icon" /> : <VolumeX className="nav-icon" />}
+    </button>
+  );
+
   return (
-    <nav className={`navbar ${isMenuOpen ? 'navbar--menu-open' : ''}`} aria-label="Navigasi utama">
+    <nav className="navbar" aria-label="Navigasi utama">
       <div className="navbar-brand">NYE 2027</div>
 
       <div className="navbar-desktop">
-        <a href="#" className="nav-link" onClick={(e) => handleNav(e)}>HOME</a>
-        <a href="#" className="nav-link" onClick={(e) => handleNav(e, 'harapan')}>HARAPAN</a>
-        <a href="#" className="nav-link" onClick={(e) => handleNav(e, 'momen')}>MOMEN</a>
+        <button type="button" className="nav-link" onClick={handleHome}>
+          HOME
+        </button>
+        <button type="button" className="nav-link" onClick={() => handleInfo('harapan')}>
+          HARAPAN
+        </button>
+        <button type="button" className="nav-link" onClick={() => handleInfo('momen')}>
+          MOMEN
+        </button>
         <button type="button" className="nav-btn nav-btn--rayakan" onClick={onSalvo}>
           RAYAKAN
         </button>
-        <button
-          type="button"
-          className={`nav-btn nav-btn--audio ${audioEnabled ? 'nav-btn--audio-on' : ''}`}
-          onClick={onToggleAudio}
-          aria-label={audioEnabled ? 'Matikan suara' : 'Nyalakan suara'}
-        >
-          {audioEnabled ? <Volume2 className="nav-icon" /> : <VolumeX className="nav-icon" />}
-        </button>
+        {audioButton}
       </div>
 
       <div className="navbar-mobile">
@@ -57,22 +71,29 @@ function Navbar({ audioEnabled, onToggleAudio, onSalvo, onOpenInfo }) {
         >
           {isMenuOpen ? <X className="nav-icon" /> : <Menu className="nav-icon" />}
         </button>
-        <button
-          type="button"
-          className={`nav-btn nav-btn--audio ${audioEnabled ? 'nav-btn--audio-on' : ''}`}
-          onClick={onToggleAudio}
-          aria-label={audioEnabled ? 'Matikan suara' : 'Nyalakan suara'}
-        >
-          {audioEnabled ? <Volume2 className="nav-icon" /> : <VolumeX className="nav-icon" />}
-        </button>
+        {audioButton}
       </div>
 
       {isMenuOpen && (
         <div className="navbar-drawer" onClick={handleCloseMenu}>
           <div className="navbar-drawer-panel" onClick={(e) => e.stopPropagation()}>
-            <a href="#" className="nav-link nav-link--drawer" onClick={(e) => handleNav(e)}>HOME</a>
-            <a href="#" className="nav-link nav-link--drawer" onClick={(e) => handleNav(e, 'harapan')}>HARAPAN</a>
-            <a href="#" className="nav-link nav-link--drawer" onClick={(e) => handleNav(e, 'momen')}>MOMEN</a>
+            <button type="button" className="nav-link nav-link--drawer" onClick={handleHome}>
+              HOME
+            </button>
+            <button
+              type="button"
+              className="nav-link nav-link--drawer"
+              onClick={() => handleInfo('harapan')}
+            >
+              HARAPAN
+            </button>
+            <button
+              type="button"
+              className="nav-link nav-link--drawer"
+              onClick={() => handleInfo('momen')}
+            >
+              MOMEN
+            </button>
             <button
               type="button"
               className="nav-btn nav-btn--rayakan nav-btn--rayakan--drawer"
@@ -91,4 +112,3 @@ function Navbar({ audioEnabled, onToggleAudio, onSalvo, onOpenInfo }) {
 }
 
 export default Navbar;
-

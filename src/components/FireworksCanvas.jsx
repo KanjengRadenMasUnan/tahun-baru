@@ -2,13 +2,11 @@ import { useEffect, useRef } from 'react';
 
 const DT_CLAMP = 0.05;
 const DPR_MAX = 2;
-const MAX_PARTICLES = 1500;
-const MAX_STROBES = 1200;
-const MAX_SMOKES = 28;
 const MAX_ROCKETS = 18;
+const MAX_FLASHES = 24;
 const FLASH_THROTTLE_MS = 350;
 const INTERACTIVE_SELECTOR =
-  'button, a, input, textarea, select, [role="dialog"], .navbar, .navbar-drawer-panel';
+  'button, a, input, textarea, select, [role="dialog"], .info-modal-overlay, .navbar, .navbar-drawer, .navbar-drawer-panel';
 
 const ARCHETYPES = {
   magentaRibbon: {
@@ -16,7 +14,6 @@ const ARCHETYPES = {
     head: [255, 224, 253],
     mid: [232, 62, 214],
     tail: [109, 40, 217],
-    flash: [216, 70, 239],
     smoke: 'violet',
     glowKey: 'magenta',
   },
@@ -25,7 +22,6 @@ const ARCHETYPES = {
     head: [255, 240, 204],
     mid: [255, 148, 86],
     tail: [188, 52, 128],
-    flash: [255, 152, 92],
     smoke: 'rose',
     glowKey: 'coral',
   },
@@ -34,7 +30,6 @@ const ARCHETYPES = {
     head: [255, 248, 220],
     mid: [255, 190, 92],
     tail: [186, 104, 28],
-    flash: [255, 202, 120],
     strobeColors: [
       { rgb: [188, 208, 255], glowKey: 'ice' },
       { rgb: [167, 139, 250], glowKey: 'violet' },
@@ -48,7 +43,6 @@ const ARCHETYPES = {
     head: [255, 249, 228],
     mid: [245, 180, 84],
     tail: [168, 88, 18],
-    flash: [245, 180, 84],
     smoke: 'amber',
     glowKey: 'gold',
   },
@@ -57,7 +51,6 @@ const ARCHETYPES = {
     head: [255, 255, 245],
     mid: [255, 210, 125],
     tail: [217, 122, 34],
-    flash: [255, 218, 140],
     smoke: 'amber',
     glowKey: 'gold',
   },
@@ -66,7 +59,6 @@ const ARCHETYPES = {
     head: [255, 228, 220],
     mid: [255, 92, 118],
     tail: [204, 48, 156],
-    flash: [255, 98, 124],
     smoke: 'rose',
     glowKey: 'crimson',
   },
@@ -75,7 +67,6 @@ const ARCHETYPES = {
     head: [236, 224, 255],
     mid: [158, 122, 252],
     tail: [92, 48, 188],
-    flash: [148, 114, 248],
     strobeColors: [
       { rgb: [196, 181, 253], glowKey: 'violet' },
       { rgb: [188, 208, 255], glowKey: 'ice' },
@@ -94,6 +85,8 @@ const GLOW_PALETTE = {
   violet: [164, 128, 255],
   ice: [182, 208, 255],
 };
+
+const FLASH_KEYS = ['gold', 'magenta', 'coral', 'crimson', 'violet', 'ice'];
 
 const SMOKE_PALETTE = {
   violet: [112, 74, 224],
@@ -128,6 +121,22 @@ function createGlowSprite(rgb) {
   grad.addColorStop(0, rgba([255, 255, 255], 0.96));
   grad.addColorStop(0.18, rgba(rgb, 0.78));
   grad.addColorStop(0.46, rgba(rgb, 0.24));
+  grad.addColorStop(1, rgba(rgb, 0));
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  return off;
+}
+
+function createFlashSprite(rgb) {
+  const size = 128;
+  const off = document.createElement('canvas');
+  off.width = size;
+  off.height = size;
+  const c = size / 2;
+  const ctx = off.getContext('2d');
+  const grad = ctx.createRadialGradient(c, c, 0, c, c, c);
+  grad.addColorStop(0, rgba(rgb, 1));
+  grad.addColorStop(0.45, rgba(rgb, 0.35));
   grad.addColorStop(1, rgba(rgb, 0));
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
@@ -194,16 +203,39 @@ function strokePolyline(ctx, pts, startIdx) {
   ctx.stroke();
 }
 
+function pushRingPoint(p, x, y) {
+  p.hx[p.hHead] = x;
+  p.hy[p.hHead] = y;
+  p.hHead = (p.hHead + 1) % p.historyLen;
+  if (p.hCount < p.historyLen) p.hCount++;
+}
+
+function strokeRing(ctx, p, startOffset) {
+  if (p.hCount - startOffset < 2) return;
+  const len = p.historyLen;
+  const base = p.hHead - p.hCount + len;
+  let idx = (base + startOffset) % len;
+  ctx.beginPath();
+  ctx.moveTo(p.hx[idx], p.hy[idx]);
+  for (let i = startOffset + 1; i < p.hCount; i++) {
+    idx = (base + i) % len;
+    ctx.lineTo(p.hx[idx], p.hy[idx]);
+  }
+  ctx.stroke();
+}
+
 function FireworksCanvas({
   mode = 'ambient',
   salvoSignal = 0,
   onExplosion,
   onFlashTint,
+  onHeroBurst,
 }) {
   const canvasRef = useRef(null);
   const modeRef = useRef(mode);
   const onExplosionRef = useRef(onExplosion);
   const onFlashTintRef = useRef(onFlashTint);
+  const onHeroBurstRef = useRef(onHeroBurst);
   const applyModeRef = useRef(null);
   const triggerSalvoRef = useRef(null);
   const lastSalvoRef = useRef(salvoSignal);
@@ -218,6 +250,10 @@ function FireworksCanvas({
   }, [onFlashTint]);
 
   useEffect(() => {
+    onHeroBurstRef.current = onHeroBurst;
+  }, [onHeroBurst]);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -230,6 +266,9 @@ function FireworksCanvas({
     let lastTime = performance.now();
     let hidden = document.hidden;
     let reducedMotion = false;
+    let maxParticles = 1200;
+    let maxStrobes = 900;
+    let maxSmokes = 28;
 
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     reducedMotion = mq.matches;
@@ -245,6 +284,10 @@ function FireworksCanvas({
     const glowSprites = {};
     for (const [key, rgb] of Object.entries(GLOW_PALETTE)) {
       glowSprites[key] = createGlowSprite(rgb);
+    }
+    const flashSprites = {};
+    for (const key of FLASH_KEYS) {
+      flashSprites[key] = createFlashSprite(GLOW_PALETTE[key]);
     }
     const glintSprite = createGlintSprite();
     const smokeSprites = {};
@@ -272,6 +315,10 @@ function FireworksCanvas({
       width = rect.width || window.innerWidth || 1280;
       height = rect.height || window.innerHeight || 720;
       scale = clamp(Math.min(width, height) / 860, 0.58, 1.32);
+      const isCompact = width < 768;
+      maxParticles = isCompact ? 800 : 1200;
+      maxStrobes = isCompact ? 600 : 900;
+      maxSmokes = isCompact ? 18 : 28;
 
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
@@ -281,7 +328,7 @@ function FireworksCanvas({
     }
 
     function emitFlashTint(tint) {
-      if (!onFlashTintRef.current) return;
+      if (modeRef.current !== 'celebration' || !onFlashTintRef.current) return;
       const now = performance.now();
       if (now - lastTintAtRef.current < FLASH_THROTTLE_MS) return;
       lastTintAtRef.current = now;
@@ -289,7 +336,7 @@ function FireworksCanvas({
     }
 
     function addSmoke(x, y, smokeKey, intensity, maxAlphaOverride) {
-      if (smokes.length >= MAX_SMOKES) smokes.shift();
+      if (smokes.length >= maxSmokes) smokes.shift();
       smokes.push({
         x,
         y,
@@ -311,12 +358,13 @@ function FireworksCanvas({
       });
     }
 
-    function addFlash(x, y, rgb, intensity, options = {}) {
+    function addFlash(x, y, flashKey, intensity, options = {}) {
       const baseOpacity = options.opacity != null ? options.opacity : 0.17 * intensity;
+      if (flashes.length >= MAX_FLASHES) flashes.shift();
       flashes.push({
         x,
         y,
-        rgb,
+        flashKey,
         radius: rand(options.minRadius ?? 150, options.maxStartRadius ?? 260) * scale * intensity,
         maxRadius: rand(options.minEndRadius ?? 290, options.maxEndRadius ?? 440) * scale * intensity,
         opacity: clamp(baseOpacity, 0.06, 0.3),
@@ -326,12 +374,17 @@ function FireworksCanvas({
     }
 
     function pushParticle(p) {
-      if (particles.length >= MAX_PARTICLES) particles.shift();
+      if (particles.length >= maxParticles) particles.shift();
+      p.hx = new Float32Array(p.historyLen);
+      p.hy = new Float32Array(p.historyLen);
+      p.hHead = 0;
+      p.hCount = 0;
+      pushRingPoint(p, p.x, p.y);
       particles.push(p);
     }
 
     function pushStrobe(s) {
-      if (strobes.length >= MAX_STROBES) strobes.shift();
+      if (strobes.length >= maxStrobes) strobes.shift();
       strobes.push(s);
     }
 
@@ -341,7 +394,7 @@ function FireworksCanvas({
       const magentaSpec = ARCHETYPES.magentaRibbon;
       const coralSpec = ARCHETYPES.coralRibbon;
 
-      addFlash(x, y, [255, 206, 134], 1.45, {
+      addFlash(x, y, 'gold', 1.45, {
         opacity: 0.28,
         minRadius: 210,
         maxStartRadius: 260,
@@ -359,7 +412,6 @@ function FireworksCanvas({
       });
       emitFlashTint('gold');
 
-      // Outer ring: large chrysanthemumShift with gold needles shifting into a wide blue-lavender strobe cloud
       const outerIntensity = 1.65;
       const outerCount = Math.max(46, Math.round(randInt(94, 114) * rmFactor));
       for (let i = 0; i < outerCount; i++) {
@@ -376,7 +428,6 @@ function FireworksCanvas({
           life: rand(1.3, 1.75),
           age: 0,
           headWidth: rand(2.5, 3.8) * scale,
-          history: [{ x, y }],
           historyLen: randInt(11, 15),
           head: outerSpec.head,
           mid: outerSpec.mid,
@@ -394,7 +445,6 @@ function FireworksCanvas({
         });
       }
 
-      // Inner layered ribbons: leaner magentaRibbon + coralRibbon core aligned with the site palette
       const ribbonCount = Math.max(10, Math.round(randInt(14, 18) * rmFactor));
       const baseAngle = rand(0, Math.PI * 2);
       const layers = [
@@ -416,7 +466,6 @@ function FireworksCanvas({
             life: rand(1.55, 2.2),
             age: 0,
             headWidth: rand(2.6, 3.9) * scale,
-            history: [{ x, y }],
             historyLen: randInt(10, 14),
             head: layer.spec.head,
             mid: layer.spec.mid,
@@ -441,7 +490,7 @@ function FireworksCanvas({
       const strobeSize = soft ? [9, 14] : null;
       const strobeLife = soft ? [1.1, 1.9] : null;
 
-      addFlash(x, y, spec.flash, intensity, soft ? { opacity: 0.1 * intensity } : undefined);
+      addFlash(x, y, spec.glowKey, intensity, soft ? { opacity: 0.1 * intensity } : undefined);
       addSmoke(x, y, spec.smoke, intensity, soft ? 0.34 : undefined);
 
       onExplosionRef.current?.({
@@ -469,7 +518,6 @@ function FireworksCanvas({
             age: 0,
             headWidth: rand(3.1, 4.7) * scale * widthScale,
             alphaScale,
-            history: [{ x, y }],
             historyLen: soft ? randInt(8, 11) : randInt(11, 16),
             head: spec.head,
             mid: spec.mid,
@@ -501,7 +549,6 @@ function FireworksCanvas({
             age: 0,
             headWidth: rand(2.2, 3.4) * scale * widthScale,
             alphaScale,
-            history: [{ x, y }],
             historyLen: soft ? randInt(6, 9) : randInt(8, 12),
             head: spec.head,
             mid: spec.mid,
@@ -536,7 +583,6 @@ function FireworksCanvas({
             age: 0,
             headWidth: rand(2.4, 3.7) * scale * widthScale,
             alphaScale,
-            history: [{ x, y }],
             historyLen: soft ? randInt(8, 11) : randInt(10, 15),
             head: spec.head,
             mid: spec.mid,
@@ -572,7 +618,6 @@ function FireworksCanvas({
               age: 0,
               headWidth: rand(2.2, 3.4) * scale * widthScale,
               alphaScale,
-              history: [{ x, y }],
               historyLen: soft ? randInt(7, 10) : randInt(9, 13),
               head: spec.head,
               mid: spec.mid,
@@ -603,7 +648,6 @@ function FireworksCanvas({
             age: 0,
             headWidth: rand(2.5, 4.0) * scale * widthScale,
             alphaScale,
-            history: [{ x, y }],
             historyLen: soft ? randInt(5, 8) : randInt(7, 11),
             head: spec.head,
             mid: spec.mid,
@@ -665,7 +709,6 @@ function FireworksCanvas({
           age: 0,
           headWidth: rand(2.0, 3.0) * scale * widthScale,
           alphaScale,
-          history: [{ x, y }],
           historyLen: soft ? randInt(5, 8) : randInt(7, 11),
           head: spec.head,
           mid: spec.mid,
@@ -683,15 +726,7 @@ function FireworksCanvas({
       }
     }
 
-    function launchRocket(targetX, targetY, type, intensity = 1.0, instant = false, options = {}) {
-      if (instant) {
-        if (options.hero) {
-          spawnGrandFinaleBurst(targetX, targetY);
-        } else {
-          spawnBurst(targetX, targetY, type, intensity, options.burstOptions);
-        }
-        return;
-      }
+    function launchRocket(targetX, targetY, type, intensity = 1.0, options = {}) {
       if (rockets.length >= MAX_ROCKETS && !options.hero) {
         spawnBurst(targetX, targetY, type, intensity, options.burstOptions);
         return;
@@ -727,22 +762,8 @@ function FireworksCanvas({
       return { x, y };
     }
 
-    function spawnAmbientStep() {
-      if (modeRef.current !== 'ambient') return;
-      if (!hidden) {
-        const side = Math.random() < 0.5 ? 'left' : 'right';
-        const { x, y } = pickWingTarget(side);
-        const pool = side === 'left'
-          ? ['magentaRibbon', 'chrysanthemumShift', 'violetHalo']
-          : ['coralRibbon', 'goldBrocade', 'fanBouquet'];
-        const type = pool[randInt(0, pool.length - 1)];
-        launchRocket(x, y, type, rand(0.76, 0.98), false);
-      }
-      schedule(modeTimers, spawnAmbientStep, reducedMotion ? rand(2800, 4200) : rand(1900, 3000));
-    }
-
     function spawnFinaleBarrage() {
-      launchRocket(width * 0.5, height * 0.34, 'chrysanthemumShift', 1.65, false, {
+      launchRocket(width * 0.5, height * 0.34, 'chrysanthemumShift', 1.65, {
         startX: width * 0.5,
         startY: height + 16,
         curve: 0,
@@ -767,7 +788,6 @@ function FireworksCanvas({
                   rand(height * 0.36, height * 0.64),
                   'violetHalo',
                   rand(0.68, 0.84),
-                  false,
                   { burstOptions: { countScale: 0.65, soft: true, strobeCopies: 1 } }
                 );
                 return;
@@ -778,8 +798,7 @@ function FireworksCanvas({
                   isLeft ? rand(width * 0.08, width * 0.26) : rand(width * 0.74, width * 0.92),
                   rand(height * 0.66, height * 0.86),
                   Math.random() < 0.5 ? 'crimsonMine' : 'fanBouquet',
-                  rand(0.88, 1.12),
-                  false
+                  rand(0.88, 1.12)
                 );
                 return;
               }
@@ -789,7 +808,7 @@ function FireworksCanvas({
               const rightTypes = ['coralRibbon', 'coralRibbon', 'goldBrocade', 'crimsonMine', 'fanBouquet'];
               const list = isLeft ? leftTypes : rightTypes;
               const type = list[randInt(0, list.length - 1)];
-              launchRocket(x, y, type, rand(0.88, 1.25), false);
+              launchRocket(x, y, type, rand(0.88, 1.25));
             },
             i * rand(160, 320)
           );
@@ -837,7 +856,12 @@ function FireworksCanvas({
       modeRef.current = nextMode;
       clearTimerSet(modeTimers);
       if (nextMode === 'ambient') {
-        spawnAmbientStep();
+        clearTimerSet(fxTimers);
+        rockets.length = 0;
+        particles.length = 0;
+        strobes.length = 0;
+        smokes.length = 0;
+        flashes.length = 0;
       } else if (nextMode === 'finale') {
         spawnFinaleBarrage();
       } else if (nextMode === 'celebration') {
@@ -878,6 +902,7 @@ function FireworksCanvas({
     triggerSalvoRef.current = triggerSalvo;
 
     function handlePointerDown(e) {
+      if (modeRef.current !== 'celebration') return;
       if (!(e.target instanceof Element)) return;
       if (e.target.closest(INTERACTIVE_SELECTOR)) return;
       const pool = ['magentaRibbon', 'coralRibbon', 'chrysanthemumShift', 'goldBrocade', 'crimsonMine'];
@@ -910,6 +935,7 @@ function FireworksCanvas({
         if (t >= 1) {
           if (r.hero) {
             spawnGrandFinaleBurst(r.targetX, r.targetY);
+            onHeroBurstRef.current?.();
           } else {
             spawnBurst(r.targetX, r.targetY, r.type, r.intensity, r.burstOptions);
           }
@@ -925,8 +951,7 @@ function FireworksCanvas({
         p.vy = p.vy * drag + p.gravity * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.history.push({ x: p.x, y: p.y });
-        if (p.history.length > p.historyLen) p.history.shift();
+        pushRingPoint(p, p.x, p.y);
 
         if (p.shiftAt && !p.shifted && p.age >= p.shiftAt && p.strobeColors) {
           p.shifted = true;
@@ -1018,15 +1043,9 @@ function FireworksCanvas({
         const t = clamp(f.age / f.life, 0, 1);
         const alpha = f.opacity * (1 - t) * (1 - t);
         if (alpha <= 0.004) continue;
-        const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.radius);
-        grad.addColorStop(0, rgba(f.rgb, alpha));
-        grad.addColorStop(0.45, rgba(f.rgb, alpha * 0.35));
-        grad.addColorStop(1, rgba(f.rgb, 0));
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
-        ctx.fill();
+        const flashSprite = flashSprites[f.flashKey] || flashSprites.gold;
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(flashSprite, f.x - f.radius, f.y - f.radius, f.radius * 2, f.radius * 2);
       }
 
       // Layer C: Rising rockets
@@ -1052,24 +1071,23 @@ function FireworksCanvas({
         const alpha = Math.pow(1 - t, 1.35) * (p.alphaScale ?? 1);
         if (alpha <= 0.01) continue;
 
-        const len = p.history.length;
-        if (len >= 2) {
+        if (p.hCount >= 2) {
           ctx.globalAlpha = alpha * 0.45;
           ctx.lineWidth = p.headWidth * 0.42;
           ctx.strokeStyle = rgba(p.tail, 1);
-          strokePolyline(ctx, p.history, 0);
+          strokeRing(ctx, p, 0);
 
-          const midIdx = Math.floor((len - 1) * 0.42);
+          const midOffset = Math.floor((p.hCount - 1) * 0.42);
           ctx.globalAlpha = alpha * 0.78;
           ctx.lineWidth = p.headWidth * 0.74;
           ctx.strokeStyle = rgba(p.mid, 1);
-          strokePolyline(ctx, p.history, midIdx);
+          strokeRing(ctx, p, midOffset);
 
-          const tipIdx = Math.max(0, len - 3);
+          const tipOffset = Math.max(0, p.hCount - 3);
           ctx.globalAlpha = alpha * 0.96;
           ctx.lineWidth = p.headWidth;
           ctx.strokeStyle = rgba(p.head, 1);
-          strokePolyline(ctx, p.history, tipIdx);
+          strokeRing(ctx, p, tipOffset);
         }
 
         const g = glowSprites[p.glowKey] || glowSprites.white;

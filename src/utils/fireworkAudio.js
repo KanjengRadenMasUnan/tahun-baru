@@ -2,9 +2,12 @@ let audioCtx = null;
 let masterGain = null;
 let compressor = null;
 let noiseBuffer = null;
+let activeExplosions = 0;
+let rumbleActiveUntil = 0;
 
 const MIN_EV = 0.0001;
 const MASTER_GAIN = 0.72;
+const MAX_ACTIVE_EXPLOSIONS = 6;
 
 function clamp(v, min, max) {
   return Math.min(Math.max(v, min), max);
@@ -47,30 +50,35 @@ function resumeAudio() {
   }
 }
 
-function resolveType(typeOrPalette) {
-  const alias = {
-    gold: 'goldBrocade',
-    violet: 'violetHalo',
-    coral: 'chrysanthemumShift',
-  };
-  return alias[typeOrPalette] ?? typeOrPalette;
-}
-
 function createVoiceOut(pan) {
   const voiceOut = audioCtx.createGain();
+  let panner = null;
   try {
     if (audioCtx.createStereoPanner) {
-      const panner = audioCtx.createStereoPanner();
+      panner = audioCtx.createStereoPanner();
       panner.pan.value = pan;
       voiceOut.connect(panner);
       panner.connect(masterGain);
-      return voiceOut;
     }
   } catch {
-    // Fallback to direct masterGain connection.
+    panner = null;
   }
-  voiceOut.connect(masterGain);
-  return voiceOut;
+  if (!panner) voiceOut.connect(masterGain);
+  return {
+    node: voiceOut,
+    release() {
+      voiceOut.disconnect();
+      panner?.disconnect();
+    },
+  };
+}
+
+function disconnectOnEnded(source, nodes, onDone) {
+  source.onended = () => {
+    source.disconnect();
+    for (const n of nodes) n.disconnect();
+    onDone?.();
+  };
 }
 
 function getNoiseOffset(duration) {
@@ -81,27 +89,31 @@ function getNoiseOffset(duration) {
 function playExplosion(xRatio = 0.5, intensity = 1, typeOrPalette = 'chrysanthemumShift') {
   resumeAudio();
   if (!audioCtx || !masterGain || !noiseBuffer) return;
+  if (activeExplosions >= MAX_ACTIVE_EXPLOSIONS) return;
 
   const now = audioCtx.currentTime;
-  const type = resolveType(typeOrPalette);
   const level = clamp(intensity, 0.25, 1.45);
   const pan = clamp((xRatio - 0.5) * 1.3, -0.85, 0.85);
   const baseGain = 0.24 * level;
-  const voiceOut = createVoiceOut(pan);
+  const voice = createVoiceOut(pan);
+  const voiceOut = voice.node;
+  const allowCrackle = activeExplosions < 3;
+  const sources = [];
+
+  activeExplosions++;
 
   // Layer 1: deep boom
   {
     const duration = 0.42 + Math.random() * 0.23;
     const jitter = 1 + (Math.random() * 0.24 - 0.12);
     const startFreq = 96 * jitter;
-    const endFreq = Math.max(28, MIN_EV);
 
     const osc = audioCtx.createOscillator();
     osc.type = 'sine';
     const gain = audioCtx.createGain();
 
     osc.frequency.setValueAtTime(startFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+    osc.frequency.exponentialRampToValueAtTime(28, now + duration);
 
     gain.gain.setValueAtTime(Math.max(baseGain * 0.62, MIN_EV), now);
     gain.gain.exponentialRampToValueAtTime(MIN_EV, now + duration);
@@ -109,11 +121,13 @@ function playExplosion(xRatio = 0.5, intensity = 1, typeOrPalette = 'chrysanthem
     osc.connect(gain);
     gain.connect(voiceOut);
 
+    const end = now + duration + 0.02;
     osc.start(now);
-    osc.stop(now + duration + 0.02);
+    osc.stop(end);
+    sources.push({ source: osc, nodes: [gain], end });
   }
 
-  // Layer 2: crack transient ("DUAR!")
+  // Layer 2: crack transient
   {
     const duration = 0.07;
     const crack = audioCtx.createBufferSource();
@@ -133,8 +147,10 @@ function playExplosion(xRatio = 0.5, intensity = 1, typeOrPalette = 'chrysanthem
     filter.connect(gain);
     gain.connect(voiceOut);
 
+    const end = now + duration + 0.01;
     crack.start(now, offset, duration);
-    crack.stop(now + duration + 0.01);
+    crack.stop(end);
+    sources.push({ source: crack, nodes: [filter, gain], end });
   }
 
   // Layer 3: tail rumble
@@ -147,7 +163,7 @@ function playExplosion(xRatio = 0.5, intensity = 1, typeOrPalette = 'chrysanthem
     const filter = audioCtx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(850 + Math.random() * 550, now);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(130, MIN_EV), now + duration);
+    filter.frequency.exponentialRampToValueAtTime(130, now + duration);
 
     const gain = audioCtx.createGain();
     gain.gain.setValueAtTime(Math.max(baseGain * 0.56, MIN_EV), now);
@@ -157,13 +173,15 @@ function playExplosion(xRatio = 0.5, intensity = 1, typeOrPalette = 'chrysanthem
     filter.connect(gain);
     gain.connect(voiceOut);
 
+    const end = now + duration + 0.02;
     tail.start(now, offset, duration);
-    tail.stop(now + duration + 0.02);
+    tail.stop(end);
+    sources.push({ source: tail, nodes: [filter, gain], end });
   }
 
   // Layer 4: firecracker crackle micro-pops
-  if (level >= 0.7) {
-    const crackleCount = 5 + Math.floor(Math.random() * 6);
+  if (level >= 0.7 && allowCrackle) {
+    const crackleCount = 3 + Math.floor(Math.random() * 3);
     for (let i = 0; i < crackleCount; i++) {
       const delay = 0.25 + Math.random() * 0.8;
       const popDuration = 0.015 + Math.random() * 0.02;
@@ -186,13 +204,14 @@ function playExplosion(xRatio = 0.5, intensity = 1, typeOrPalette = 'chrysanthem
       filter.connect(gain);
       gain.connect(voiceOut);
 
+      const end = now + delay + popDuration + 0.01;
       pop.start(now + delay, offset, popDuration);
-      pop.stop(now + delay + popDuration + 0.01);
+      pop.stop(end);
+      sources.push({ source: pop, nodes: [filter, gain], end });
     }
   }
 
-  // Special whoosh for fanBouquet
-  if (type === 'fanBouquet') {
+  if (typeOrPalette === 'fanBouquet') {
     const duration = 0.14;
     const whoosh = audioCtx.createBufferSource();
     whoosh.buffer = noiseBuffer;
@@ -201,7 +220,7 @@ function playExplosion(xRatio = 0.5, intensity = 1, typeOrPalette = 'chrysanthem
     const filter = audioCtx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(450, now);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(1300, MIN_EV), now + duration);
+    filter.frequency.exponentialRampToValueAtTime(1300, now + duration);
 
     const gain = audioCtx.createGain();
     gain.gain.setValueAtTime(Math.max(baseGain * 0.34, MIN_EV), now);
@@ -211,8 +230,27 @@ function playExplosion(xRatio = 0.5, intensity = 1, typeOrPalette = 'chrysanthem
     filter.connect(gain);
     gain.connect(voiceOut);
 
+    const end = now + duration + 0.01;
     whoosh.start(now, offset, duration);
-    whoosh.stop(now + duration + 0.01);
+    whoosh.stop(end);
+    sources.push({ source: whoosh, nodes: [filter, gain], end });
+  }
+
+  let longest = sources[0];
+  for (const entry of sources) {
+    if (entry.end > longest.end) longest = entry;
+  }
+  for (const entry of sources) {
+    disconnectOnEnded(
+      entry.source,
+      entry.nodes,
+      entry === longest
+        ? () => {
+            activeExplosions = Math.max(0, activeExplosions - 1);
+            voice.release();
+          }
+        : undefined
+    );
   }
 }
 
@@ -221,11 +259,14 @@ function playFirecrackerRumble(durationSec = 2.8, intensity = 1) {
   if (!audioCtx || !masterGain || !noiseBuffer) return;
 
   const now = audioCtx.currentTime;
+  if (now < rumbleActiveUntil - 0.35) return;
+
   const level = clamp(intensity, 0.25, 1.45);
   const fadeIn = 0.18;
   const fadeOut = 0.8;
   const totalDur = Math.max(fadeIn + fadeOut + 0.1, durationSec);
   const sustainEnd = now + totalDur - fadeOut;
+  rumbleActiveUntil = Math.max(rumbleActiveUntil, now + totalDur);
 
   // Low rumble bed
   {
@@ -247,13 +288,14 @@ function playFirecrackerRumble(durationSec = 2.8, intensity = 1) {
     bed.connect(filter);
     filter.connect(gain);
     gain.connect(masterGain);
+    disconnectOnEnded(bed, [filter, gain]);
 
     bed.start(now);
     bed.stop(now + totalDur + 0.05);
   }
 
-  // Dense firecracker pop volley
-  const popCount = Math.max(1, Math.round(durationSec * 9));
+  // Firecracker pop volley
+  const popCount = Math.min(18, Math.max(1, Math.round(durationSec * 5)));
   for (let i = 0; i < popCount; i++) {
     const delay = Math.random() * durationSec;
     const popDuration = 0.018 + Math.random() * 0.027;
@@ -277,7 +319,8 @@ function playFirecrackerRumble(durationSec = 2.8, intensity = 1) {
 
     pop.connect(filter);
     filter.connect(gain);
-    gain.connect(popVoice);
+    gain.connect(popVoice.node);
+    disconnectOnEnded(pop, [filter, gain], popVoice.release);
 
     pop.start(now + delay, offset, popDuration);
     pop.stop(now + delay + popDuration + 0.01);

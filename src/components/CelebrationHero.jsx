@@ -7,21 +7,19 @@ const TINT_MAP = {
   coral: '#f06292',
 };
 
-function CelebrationHero({ onReplayCountdown, phase, flashTint = null }) {
+function CelebrationHero({ onReplayCountdown, flashTint = null }) {
   const [entered, setEntered] = useState(false);
 
   useEffect(() => {
-    if (phase !== 'celebration') return undefined;
     const raf = requestAnimationFrame(() => setEntered(true));
     return () => cancelAnimationFrame(raf);
-  }, [phase]);
+  }, []);
 
   const tintColor = flashTint ? TINT_MAP[flashTint] : 'transparent';
-  const isEntered = phase === 'celebration' && entered;
 
   return (
     <section
-      className={`celebration-hero ${isEntered ? 'celebration-hero--entered' : ''}`}
+      className={`celebration-hero${entered ? ' celebration-hero--entered' : ''}`}
       aria-label="Sambutan tahun baru"
     >
       <div className="celebration-scrim" aria-hidden="true" />

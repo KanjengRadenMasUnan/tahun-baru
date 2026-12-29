@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
 import './FinaleTransition.css';
 
-function FinaleTransition({ onFinaleEnd, onSkip }) {
+function FinaleTransition({ burstStarted = false, onFinaleEnd, onSkip }) {
   const endTimerRef = useRef(null);
   const endedRef = useRef(false);
   const onFinaleEndRef = useRef(onFinaleEnd);
@@ -15,49 +15,44 @@ function FinaleTransition({ onFinaleEnd, onSkip }) {
     onSkipRef.current = onSkip;
   }, [onSkip]);
 
-  useEffect(() => {
-    endedRef.current = false;
-    endTimerRef.current = setTimeout(() => {
-      if (!endedRef.current) {
-        endedRef.current = true;
-        onFinaleEndRef.current?.();
-      }
-    }, 1900);
-
-    return () => {
-      if (endTimerRef.current) {
-        clearTimeout(endTimerRef.current);
-        endTimerRef.current = null;
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key !== 'Escape' || endedRef.current) return;
-      endedRef.current = true;
-      if (endTimerRef.current) {
-        clearTimeout(endTimerRef.current);
-        endTimerRef.current = null;
-      }
-      onSkipRef.current?.();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
-  const handleSkip = () => {
-    if (endedRef.current) return;
-    endedRef.current = true;
+  const clearEndTimer = useCallback(() => {
     if (endTimerRef.current) {
       clearTimeout(endTimerRef.current);
       endTimerRef.current = null;
     }
+  }, []);
+
+  useEffect(() => {
+    if (!burstStarted) return undefined;
+    endTimerRef.current = setTimeout(() => {
+      endTimerRef.current = null;
+      if (endedRef.current) return;
+      endedRef.current = true;
+      onFinaleEndRef.current?.();
+    }, 2100);
+    return clearEndTimer;
+  }, [burstStarted, clearEndTimer]);
+
+  const handleSkip = useCallback(() => {
+    if (endedRef.current) return;
+    endedRef.current = true;
+    clearEndTimer();
     onSkipRef.current?.();
-  };
+  }, [clearEndTimer]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') handleSkip();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleSkip]);
 
   return (
-    <section className="finale-transition" aria-label="Transisi finale tahun baru">
+    <section
+      className={`finale-transition${burstStarted ? ' finale-transition--burst' : ''}`}
+      aria-label="Transisi finale tahun baru"
+    >
       <div className="finale-flash" aria-hidden="true" />
       <div className="finale-shockwave finale-shockwave--1" aria-hidden="true" />
       <div className="finale-shockwave finale-shockwave--2" aria-hidden="true" />

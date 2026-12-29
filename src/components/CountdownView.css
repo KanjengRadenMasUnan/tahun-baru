@@ -40,10 +40,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 50%;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text);
   cursor: pointer;
@@ -116,7 +116,7 @@
   color: var(--text);
 }
 
-.digit.critical {
+.digit-wrap.critical {
   animation: criticalPulse 1.2s ease-in-out infinite;
   filter: drop-shadow(0 0 14px rgba(232, 62, 214, 0.55))
     drop-shadow(0 0 28px rgba(240, 98, 146, 0.45));
@@ -242,7 +242,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .digit,
-  .digit.critical {
+  .digit-wrap.critical {
     animation: none;
     transform: none;
   }

@@ -7,10 +7,16 @@ const DEFAULT_WISHES = [
   'Karya yang berdampak dan langkah yang ringan.',
 ];
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 function loadWishes() {
   try {
     const raw = localStorage.getItem('ny2027_wishes');
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item) => typeof item === 'string');
   } catch {
     return [];
   }
@@ -20,33 +26,66 @@ function saveWishes(wishes) {
   try {
     localStorage.setItem('ny2027_wishes', JSON.stringify(wishes));
   } catch {
-    // Storage unavailable.
+    // Storage tidak tersedia.
   }
 }
 
 function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSalvo }) {
   const [wishes, setWishes] = useState(loadWishes);
   const [input, setInput] = useState('');
-  const [toast, setToast] = useState(false);
-  const toastTimerRef = useRef(null);
+  const modalRef = useRef(null);
+  const previousFocusRef = useRef(null);
+  const textareaRef = useRef(null);
+  const closeBtnRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    previousFocusRef.current = document.activeElement;
+    return () => {
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev instanceof HTMLElement && document.contains(prev)) {
+        prev.focus();
+      }
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const target = mode === 'harapan' ? textareaRef.current : closeBtnRef.current;
+    target?.focus();
+  }, [isOpen, mode]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
     const handleKey = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !modalRef.current) return;
+      const focusables = Array.from(modalRef.current.querySelectorAll(FOCUSABLE_SELECTOR));
+      if (focusables.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      const inside = modalRef.current.contains(active);
+      if (e.shiftKey) {
+        if (!inside || active === first) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!inside || active === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [isOpen, onClose]);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-        toastTimerRef.current = null;
-      }
-    };
-  }, []);
 
   const handleSubmit = useCallback(
     (e) => {
@@ -59,17 +98,10 @@ function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSal
         return next;
       });
       setInput('');
-      setToast(true);
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-      }
-      toastTimerRef.current = setTimeout(() => {
-        setToast(false);
-        toastTimerRef.current = null;
-      }, 2000);
-      if (onWishSent) onWishSent();
+      onClose?.();
+      onWishSent?.();
     },
-    [input, onWishSent]
+    [input, onClose, onWishSent]
   );
 
   const handleDelete = useCallback((index) => {
@@ -86,8 +118,16 @@ function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSal
 
   return (
     <div className="info-modal-overlay" onClick={onClose}>
-      <div className="info-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
+      <div
+        ref={modalRef}
+        className="info-modal"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="info-modal-title"
+      >
         <button
+          ref={closeBtnRef}
           type="button"
           className="info-modal-close"
           onClick={onClose}
@@ -101,6 +141,7 @@ function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSal
             <h2 id="info-modal-title" className="info-modal-title">Harapan 2027</h2>
             <form className="info-modal-form" onSubmit={handleSubmit}>
               <textarea
+                ref={textareaRef}
                 className="info-modal-input"
                 placeholder="Tulis harapan atau resolusi Anda untuk 2027..."
                 maxLength={120}
@@ -112,23 +153,22 @@ function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSal
                 Kirim
               </button>
             </form>
-            {toast && <p className="info-modal-toast">Harapan tersimpan!</p>}
             <h3 className="info-modal-list-title">Harapan tersimpan</h3>
             <ul className="info-modal-list">
               {isEmpty
                 ? DEFAULT_WISHES.map((w, i) => (
                   <li key={i} className="info-modal-list-item example">
-                    {w}
+                    <span className="info-modal-list-text">{w}</span>
                   </li>
                 ))
                 : wishes.map((w, i) => (
                   <li key={i} className="info-modal-list-item">
-                    {w}
+                    <span className="info-modal-list-text">{w}</span>
                     <button
                       type="button"
                       className="info-modal-delete"
                       onClick={() => handleDelete(i)}
-                      aria-label="Hapus"
+                      aria-label={`Hapus harapan: ${w}`}
                     >
                       ×
                     </button>
@@ -149,7 +189,7 @@ function InfoModal({ mode, isOpen, onClose, onWishSent, onTestFiveSeconds, onSal
             <div className="info-modal-actions">
               <button
                 type="button"
-                className="info-modal-btn info-modal-btn--test"
+                className="info-modal-btn"
                 onClick={() => {
                   onTestFiveSeconds?.();
                   onClose();
