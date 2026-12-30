@@ -1,7 +1,41 @@
-# Tahun Baru 2027
+# .clinerules — tahun-baru-2027 (Nemotron 3 Ultra 550B-A55B Harness)
 
-- Stack: React 19 + Vite, JavaScript/JSX, bukan TypeScript. Gunakan `lucide-react` saja; jangan install package baru atau gunakan Tailwind.
-- Struktur final `src/`: `main.jsx`, `index.css`, `App.jsx`, `utils/datePhase.js`, `utils/fireworkAudio.js`, `components/CityVideoBackground.jsx/.css`, `components/FireworksCanvas.jsx`, `components/CountdownView.jsx/.css`, `components/FinaleTransition.jsx/.css`, `components/Navbar.jsx/.css`, `components/CelebrationHero.jsx/.css`, `components/InfoModal.jsx/.css`. Jangan sisakan file komponen lama atau aset yatim.
-- Visual simetris ungu-indigo malam: langit `#050318` → `#0b0629` → `#1e0d4a`; kembang api kiri magenta-ungu (`#e83ed6`, `#7c3aed`), kanan coral-emas (`#ffb85c`, `#f06292`); angka `2027` metalik putih-perak dengan kilau 4 titik; font `Cinzel`, `Montserrat`, `Plus Jakarta Sans`.
-- Canvas: bersihkan dengan `ctx.clearRect`, bukan `destination-out`; gunakan sprite offscreen pre-rendered, tanpa `ctx.shadowBlur` dalam loop; `dpr <= 2`; clamp delta `dt = Math.min(..., 0.05)`; hormati `document.hidden` dan `prefers-reduced-motion`; bersihkan RAF, timeout, dan listener.
-- Kode: jangan tinggalkan fungsi tak terdefinisi, import/state/CSS mati, atau komentar berlebihan. Setelah setiap edit, jalankan `npm run lint` dan `npm run build`.
+## 1. Execution Discipline (Ultra Latency & Tool Safety)
+- **Language contract**: Follow these rules and write internal plans in English. Keep ALL user-facing UI text, comments where needed, and `aria-label` strings in Indonesian.
+- **One phase per task**: Work strictly on the single milestone requested in the prompt. Do not refactor unrelated components in the same session.
+- **Targeted reads only**: Never read `package-lock.json`, `node_modules/`, `dist/`, `/tmp/*`, or binary assets (`public/*`). Read only the files explicitly named in the task (plus `fireworks-performance.test.js` before editing `FireworksCanvas.jsx`).
+- **One edit batch, minimal diff**: Prefer `replace_in_file` for surgical edits (< 60% file change). Do NOT rewrite whole files unnecessarily or reformat untouched code.
+- **No blind loops**: If a tool call (`replace_in_file`) or command fails twice with the same cause, stop retrying, re-read the exact target line range, explain the cause briefly, and switch strategy.
+- **Single verification pass**: Run checks once at the end of all edits in a single combined command, never after every tiny tweak.
+- **Plan vs Act**:
+  - **Plan mode**: Read target files only. Output exact file list, numbered minimal diff plan, numeric perf budgets, and regression risks. Zero file edits.
+  - **Act mode**: Execute the approved plan sequentially without asking unnecessary confirmations.
+
+## 2. Project Stack & Hard Boundaries
+- React 19 (`^19.3.1`), Vite 8 (`vite`), plain JavaScript/JSX (NO TypeScript), `lucide-react`, `oxlint`.
+- Do NOT install packages, add Tailwind, add TypeScript, touch `public/city-drone.mp4` or `public/favicon.svg`, or create orphan files.
+- Keep `fireworks-performance.test.js` intact and passing. Read it before changing `FireworksCanvas.jsx` exports, logic, or invariants.
+- Core files:
+  - `src/App.jsx`, `src/index.css`, `src/main.jsx`
+  - `src/utils/datePhase.js`, `src/utils/fireworkAudio.js`
+  - `src/components/FireworksCanvas.jsx`, `src/components/CityVideoBackground.{jsx,css}`, `src/components/CountdownView.{jsx,css}`, `src/components/FinaleTransition.{jsx,css}`, `src/components/CelebrationHero.{jsx,css}`, `src/components/Navbar.{jsx,css}`, `src/components/InfoModal.{jsx,css}`
+
+## 3. Visual Identity & Potato-Phone Performance Contract
+- **Visual identity**: Deep indigo-violet sky (`#050318` → `#0b0629` → `#1e0d4a`), left bursts magenta-violet (`#e83ed6`, `#7c3aed`), right bursts coral-gold (`#ffb85c`, `#f06292`), metallic white-silver `2027` with 4-point star flares, fonts `Cinzel`, `Montserrat`, `Plus Jakarta Sans`.
+- **Keep it festive, cut GPU/CPU waste (NOT burst counts)**:
+  1. **Zero per-frame hot-path allocations**: Pre-allocate object/typed-array pools for `particles` (reuse `hx`/`hy` `Float32Array`), `strobes`, `confetti`, and `fuseSparks`. Never call `.shift()` or `.splice()` in particle/smoke/flash/fuse loops — use O(1) swap-remove or ring overflow. Cache `getCornerConfigs()` in `resize()`, cache per-corner `pose` once per frame, and replace `Object.fromEntries(corners.map(...))` with a fixed 4-slot array.
+  2. **Batch Canvas 2D draws**: Bucket particle strokes by `(colorCss, alphaBucket)` using one `beginPath()` + `stroke()` per bucket (target < 25 strokes/frame instead of ~900). Pack glow, flash, smoke, and glint sprites into ONE single offscreen sprite atlas `<canvas>`. Bucket confetti by color and skip `ctx.setTransform()` rotation on mobile/`potato` tier (keep horizontal `flip` + `sway`).
+  3. **Preserve 2D invariants**: No `ctx.shadowBlur`, clamp `dt <= 0.05`, skip redraw when `ambient` is idle, respect `document.hidden` and `prefers-reduced-motion`, clean up RAF/timers/listeners on unmount. Ignore mobile address-bar vertical-only `resize()` jitter (`width === lastW && Math.abs(height - lastH) < 120`).
+  4. **3-tier Adaptive Quality (`high` / `balanced` / `potato`)**: Initialize from `isMobilePerf`, `navigator.deviceMemory <= 4`, and `navigator.hardwareConcurrency <= 4`. Monitor EWMA frame time (~1s window) and step down `resScale` (`1.0 → 0.85 → 0.65`, CSS stretched 100%) and target frame pacing (`60fps` jitter-safe vs locked `30fps` using `elapsed < 31.5`). Pause/hide `<video>` on `potato` tier so the gradient sky runs cleanly (no `filter`/`opacity < 1` on `<video>`, no `transform: scale(1.03)` on mobile video, no permanent `will-change` after fade).
+  5. **Mobile CSS**: Keep `backdrop-filter: none` on mobile; disable `filter: drop-shadow` on `.year-title` AND `text-shadow` on `.critical-digit` on mobile; animate `transform`/`opacity` only (stop animating `flex-grow`, `flex-basis`, `max-width`, `padding`, `font-size`, `letter-spacing`). Limit `FinaleTransition` shockwaves on mobile.
+  6. **Audio**: Pre-bake explosion waveforms once into `AudioBuffer`s so mobile playback triggers 1 `BufferSourceNode` + 1 `GainNode` per explosion instead of 10–19 live nodes. Keep polyphony caps and clean `disconnect()` on `onended`.
+
+## 4. Manual Safety Audit & End Verification
+- `.oxlintrc.json` does NOT enable `no-undef`. Manually audit every renamed/deleted identifier, prop, import, state variable, and CSS selector to prevent `ReferenceError` or dead code.
+- End verification (run once after edits complete):
+  `npm run lint && npm run build && node fireworks-performance.test.js`
+  (If `fireworks-performance.test.js` is missing or fails for unrelated test regexes, report exact stdout verbatim.)
+- **Final summary format (concise, factual, Indonesian)**:
+  1. Files changed + key diff per file.
+  2. Exact lint/build/test output status.
+  3. 3 manual checks to run on a real phone.

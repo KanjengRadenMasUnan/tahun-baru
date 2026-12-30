@@ -7,8 +7,8 @@
   opacity: 0;
   visibility: hidden;
   transition:
-    opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s linear 1.4s;
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0.55s;
   will-change: opacity;
 }
 
@@ -16,7 +16,7 @@
   opacity: 1;
   visibility: visible;
   transition:
-    opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
     visibility 0s linear 0s;
 }
 
@@ -24,8 +24,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.72;
-  filter: brightness(0.76) contrast(1.1) saturate(1.12);
+  opacity: 1;
   transform: scale(1.03);
   will-change: transform;
 }
@@ -47,15 +46,37 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse at center, transparent 40%, rgba(5, 3, 24, 0.56) 100%),
+    radial-gradient(ellipse at center, transparent 36%, rgba(5, 3, 24, 0.72) 100%),
     linear-gradient(
       180deg,
-      rgba(5, 3, 24, 0.64) 0%,
-      rgba(16, 8, 52, 0.44) 52%,
-      rgba(5, 3, 24, 0.8) 100%
+      rgba(5, 3, 24, 0.78) 0%,
+      rgba(16, 8, 52, 0.66) 52%,
+      rgba(5, 3, 24, 0.9) 100%
     );
   pointer-events: none;
 }
+
+@media (max-width: 767px), (pointer: coarse) {
+  .city-video-bg {
+    will-change: auto;
+  }
+  .city-video-bg--visible .city-video-el {
+    animation: none;
+    transform: none;
+  }
+  .city-video-el {
+    will-change: auto;
+  }
+  .city-video-overlay {
+    background: linear-gradient(
+      180deg,
+      rgba(5, 3, 24, 0.72) 0%,
+      rgba(16, 8, 52, 0.56) 52%,
+      rgba(5, 3, 24, 0.88) 100%
+    );
+  }
+}
+
 
 @media (prefers-reduced-motion: reduce) {
   .city-video-bg,

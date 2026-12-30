@@ -25,7 +25,22 @@
   inset: 0;
   z-index: 1;
   pointer-events: none;
+}
+
+.celebration-halo-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
   transition: opacity 0.55s ease;
+}
+.celebration-halo-layer--gold {
+  background: radial-gradient(ellipse 60% 55% at center, #fbbf24, transparent 72%);
+}
+.celebration-halo-layer--violet {
+  background: radial-gradient(ellipse 60% 55% at center, #7c3aed, transparent 72%);
+}
+.celebration-halo-layer--coral {
+  background: radial-gradient(ellipse 60% 55% at center, #f06292, transparent 72%);
 }
 
 .celebration-content {
@@ -184,18 +199,40 @@
 
 .footer-link:hover { color: #ffffff; }
 
-.celebration-hero--entered { animation: celebrationReveal 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.celebration-hero--entered { animation: celebrationReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 .celebration-title,
 .celebration-message,
 .celebration-year,
 .celebration-footer { opacity: 0; transform: translateY(20px); }
-.celebration-hero--entered .celebration-title { animation: celebrationItem 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.1s; }
-.celebration-hero--entered .celebration-message { animation: celebrationItem 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.35s; }
-.celebration-hero--entered .celebration-year { animation: celebrationItem 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.6s; }
-.celebration-hero--entered .celebration-footer { animation: celebrationItem 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.85s; }
+.celebration-hero--entered .celebration-title { animation: celebrationItem 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards 0s; }
+.celebration-hero--entered .celebration-message { animation: celebrationItem 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.08s; }
+.celebration-hero--entered .celebration-year { animation: celebrationItem 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.14s; }
+.celebration-hero--entered .celebration-footer { animation: celebrationItem 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards 0.24s; }
 
 @keyframes celebrationReveal { from { opacity: 0; } to { opacity: 1; } }
 @keyframes celebrationItem { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (max-width: 767px), (pointer: coarse) {
+  .year-digits {
+    animation: none;
+    background: var(--year-gradient);
+    background-size: 100% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    filter: none;
+  }
+  .celebration-scrim,
+  .celebration-ambient-halo {
+    display: none;
+  }
+  .star-flare {
+    animation: none;
+    filter: none;
+    border-radius: 50%;
+    background: none;
+  }
+}
+
 
 @media (max-width: 480px) {
   .star-flare--top-left { width: 26px; height: 26px; top: -4px; left: -6px; }
@@ -227,6 +264,7 @@
     transform: none !important;
     filter: none !important;
   }
-  .celebration-ambient-halo { opacity: 0 !important; transition: none !important; }
+  .celebration-ambient-halo,
+  .celebration-halo-layer { opacity: 0 !important; transition: none !important; }
 }
 

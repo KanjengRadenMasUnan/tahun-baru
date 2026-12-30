@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import './CityVideoBackground.css';
 
-const FADE_OUT_MS = 1400;
+const FADE_OUT_MS = 550;
 
-function CityVideoBackground({ visible = false, shouldPreload = false }) {
+function CityVideoBackground({ visible = false, shouldPreload = false, allowVideo = true }) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const videoRef = useRef(null);
@@ -26,13 +26,18 @@ function CityVideoBackground({ visible = false, shouldPreload = false }) {
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!shouldPreload || preloadedRef.current || failed || visible || !video) return;
+    if (!allowVideo || !shouldPreload || preloadedRef.current || failed || visible || !video) return;
     preloadedRef.current = true;
     if (video.readyState < 2) video.load();
-  }, [shouldPreload, failed, visible]);
+  }, [allowVideo, shouldPreload, failed, visible]);
 
   useEffect(() => {
     const video = videoRef.current;
+    if (!allowVideo) {
+      if (video) video.pause();
+      wasVisibleRef.current = false;
+      return;
+    }
     if (failed || !video) {
       wasVisibleRef.current = visible;
       return;
@@ -62,16 +67,17 @@ function CityVideoBackground({ visible = false, shouldPreload = false }) {
     }
 
     wasVisibleRef.current = visible;
-  }, [visible, failed]);
+  }, [visible, failed, allowVideo]);
 
-  const isVisible = visible && ready && !failed;
+  const isVisible = visible && ready && !failed && allowVideo;
 
   return (
     <div
       className={`city-video-bg${isVisible ? ' city-video-bg--visible' : ''}`}
       aria-hidden="true"
+      data-allow-video={allowVideo}
     >
-      {!failed && (
+      {allowVideo && !failed && (
         <video
           ref={videoRef}
           className="city-video-el"

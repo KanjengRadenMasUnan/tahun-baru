@@ -157,6 +157,14 @@
   }
 }
 
+@media (max-width: 767px), (pointer: coarse) {
+  .navbar-drawer {
+    background: rgba(5, 3, 24, 0.94);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nav-link,
   .nav-btn {

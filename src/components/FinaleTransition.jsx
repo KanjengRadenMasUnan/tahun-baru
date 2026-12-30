@@ -1,7 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import './FinaleTransition.css';
 
-function FinaleTransition({ burstStarted = false, onFinaleEnd, onSkip }) {
+function FinaleTransition({ burstStarted = false, onFinaleEnd, onSkip, showSkip = true }) {
   const endTimerRef = useRef(null);
   const endedRef = useRef(false);
   const onFinaleEndRef = useRef(onFinaleEnd);
@@ -41,12 +41,13 @@ function FinaleTransition({ burstStarted = false, onFinaleEnd, onSkip }) {
   }, [clearEndTimer]);
 
   useEffect(() => {
+    if (!showSkip) return undefined;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') handleSkip();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleSkip]);
+  }, [handleSkip, showSkip]);
 
   return (
     <section
@@ -57,11 +58,13 @@ function FinaleTransition({ burstStarted = false, onFinaleEnd, onSkip }) {
       <div className="finale-shockwave finale-shockwave--1" aria-hidden="true" />
       <div className="finale-shockwave finale-shockwave--2" aria-hidden="true" />
       <div className="finale-glow" aria-hidden="true" />
-      <div className="finale-skip">
-        <button type="button" className="finale-skip-btn" onClick={handleSkip}>
-          Lewati
-        </button>
-      </div>
+      {showSkip && (
+        <div className="finale-skip">
+          <button type="button" className="finale-skip-btn" onClick={handleSkip}>
+            Lewati
+          </button>
+        </div>
+      )}
     </section>
   );
 }

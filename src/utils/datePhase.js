@@ -14,9 +14,16 @@ export function getInitialPhase() {
 export function getTimeLeft(targetMs) {
   const now = Date.now();
   const total = Math.max(targetMs - now, 0);
-  const seconds = Math.floor((total / 1000) % 60);
-  const minutes = Math.floor((total / 1000 / 60) % 60);
-  const hours = Math.floor((total / (1000 * 60 * 60)) % 24);
-  const days = Math.floor(total / (1000 * 60 * 60 * 24));
+  const totalSeconds = Math.ceil(total / 1000);
+  const seconds = totalSeconds % 60;
+  const minutes = Math.floor(totalSeconds / 60) % 60;
+  const hours = Math.floor(totalSeconds / 3600) % 24;
+  const days = Math.floor(totalSeconds / 86400);
   return { total, days, hours, minutes, seconds };
+}
+
+export function getCountdownStage(totalMs) {
+  if (totalMs > 0 && totalMs <= 10 * 1000) return 'critical';
+  if (totalMs > 0 && totalMs <= 30 * 1000) return 'focus';
+  return 'normal';
 }

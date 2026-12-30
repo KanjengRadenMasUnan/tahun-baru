@@ -1,13 +1,7 @@
-import { useState, useEffect } from 'react';
+import { memo, useState, useEffect } from 'react';
 import './CelebrationHero.css';
 
-const TINT_MAP = {
-  gold: '#fbbf24',
-  violet: '#7c3aed',
-  coral: '#f06292',
-};
-
-function CelebrationHero({ onReplayCountdown, flashTint = null }) {
+function CelebrationHero({ onReplayCountdown, haloRef = null }) {
   const [entered, setEntered] = useState(false);
 
   useEffect(() => {
@@ -15,22 +9,17 @@ function CelebrationHero({ onReplayCountdown, flashTint = null }) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const tintColor = flashTint ? TINT_MAP[flashTint] : 'transparent';
-
   return (
     <section
       className={`celebration-hero${entered ? ' celebration-hero--entered' : ''}`}
       aria-label="Sambutan tahun baru"
     >
       <div className="celebration-scrim" aria-hidden="true" />
-      <div
-        className="celebration-ambient-halo"
-        aria-hidden="true"
-        style={{
-          opacity: flashTint ? 0.16 : 0,
-          background: `radial-gradient(ellipse 60% 55% at center, ${tintColor}, transparent 72%)`,
-        }}
-      />
+      <div ref={haloRef} className="celebration-ambient-halo" aria-hidden="true">
+        <div className="celebration-halo-layer celebration-halo-layer--gold" data-tint="gold" />
+        <div className="celebration-halo-layer celebration-halo-layer--violet" data-tint="violet" />
+        <div className="celebration-halo-layer celebration-halo-layer--coral" data-tint="coral" />
+      </div>
 
       <div className="celebration-content">
         <h1 className="celebration-title">
@@ -67,5 +56,5 @@ function CelebrationHero({ onReplayCountdown, flashTint = null }) {
   );
 }
 
-export default CelebrationHero;
+export default memo(CelebrationHero);
 
