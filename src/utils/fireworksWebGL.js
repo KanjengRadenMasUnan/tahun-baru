@@ -84,7 +84,6 @@ precision mediump float;
 varying vec4 vColor;
 varying float vEdge;
 void main() {
-  // Feather linear (tanpa smoothstep) — profil identik: 1.0 pada |edge|<=0.55, 0.0 pada 1.0
   float feather = clamp((1.0 - abs(vEdge)) * 2.2222, 0.0, 1.0);
   float a = vColor.a * feather;
   gl_FragColor = vec4(vColor.rgb * a, a);
