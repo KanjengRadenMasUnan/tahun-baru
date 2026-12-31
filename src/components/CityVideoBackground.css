@@ -9,14 +9,13 @@
   transition:
     opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
     visibility 0s linear 0.55s;
-  will-change: opacity;
 }
 
 .city-video-bg--visible {
   opacity: 1;
   visibility: visible;
   transition:
-    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1),
     visibility 0s linear 0s;
 }
 
@@ -25,21 +24,7 @@
   height: 100%;
   object-fit: cover;
   opacity: 1;
-  transform: scale(1.03);
-  will-change: transform;
-}
-
-.city-video-bg--visible .city-video-el {
-  animation: cityDroneZoom 26s ease-in-out infinite alternate;
-}
-
-@keyframes cityDroneZoom {
-  from {
-    transform: scale(1.03);
-  }
-  to {
-    transform: scale(1.09);
-  }
+  transform: none;
 }
 
 .city-video-overlay {
@@ -57,15 +42,9 @@
 }
 
 @media (max-width: 767px), (pointer: coarse) {
-  .city-video-bg {
-    will-change: auto;
-  }
   .city-video-bg--visible .city-video-el {
     animation: none;
     transform: none;
-  }
-  .city-video-el {
-    will-change: auto;
   }
   .city-video-overlay {
     background: linear-gradient(
@@ -78,6 +57,12 @@
 }
 
 
+@media (orientation: portrait) {
+  .city-video-el {
+    object-position: 50% 58%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .city-video-bg,
   .city-video-bg--visible {
@@ -87,6 +72,6 @@
   .city-video-el,
   .city-video-bg--visible .city-video-el {
     animation: none;
-    transform: scale(1.03);
+    transform: none;
   }
 }

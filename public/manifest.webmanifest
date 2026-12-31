@@ -1,0 +1,17 @@
+{
+  "name": "Happy New Year 2027",
+  "short_name": "NYE 2027",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#050318",
+  "theme_color": "#050318",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

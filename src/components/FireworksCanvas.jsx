@@ -3,19 +3,20 @@ import { useEffect, useRef } from 'react';
 const DT_CLAMP = 0.05;
 const DPR_MAX = 2;
 const MAX_MOBILE_GLINTS = 24;
+const MAX_DESKTOP_GLINTS = 72;
 const MAX_HISTORY_LEN = 16;
 const CONFETTI_COLORS = [
   '#e83ed6', '#a78bfa', '#7c3aed', '#ffb85c',
   '#f06292', '#fde68a', '#f8fafc', '#c4b5fd',
 ];
 const MAX_ROCKETS = 18;
-const FLASH_THROTTLE_MS = 350;
+const FLASH_THROTTLE_MS = 900;
 const INTERACTIVE_SELECTOR =
   'button, a, input, textarea, select, [role="dialog"], .info-modal-overlay, .navbar, .navbar-drawer, .navbar-drawer-panel';
 
 const TIER_CONFIG = {
   high: {
-    resScale: 1.0,
+    resScale: 0.85,
     framePacingMs: 0,
     maxParticles: 1400,
     maxStrobes: 900,
@@ -25,7 +26,7 @@ const TIER_CONFIG = {
     maxFuseSparks: 220,
   },
   balanced: {
-    resScale: 0.85,
+    resScale: 0.72,
     framePacingMs: 0,
     maxParticles: 680,
     maxStrobes: 380,
@@ -35,8 +36,8 @@ const TIER_CONFIG = {
     maxFuseSparks: 120,
   },
   potato: {
-    resScale: 0.65,
-    framePacingMs: 31.5,
+    resScale: 0.60,
+    framePacingMs: 0,
     maxParticles: 520,
     maxStrobes: 180,
     maxSmokes: 5,
@@ -165,6 +166,17 @@ function rgbCss(rgb) {
   return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
 }
 
+// Precomputed fade lookup tables for hot loops
+const FADE_POW_135 = new Float32Array(256);
+const FADE_POW_125 = new Float32Array(256);
+const FADE_POW_140 = new Float32Array(256);
+for (let i = 0; i < 256; i++) {
+  const t = 1 - i / 255;
+  FADE_POW_135[i] = Math.pow(t, 1.35);
+  FADE_POW_125[i] = Math.pow(t, 1.25);
+  FADE_POW_140[i] = Math.pow(t, 1.4);
+}
+
 const STROKE_COLORS = new Array(STROKE_SLOT_COUNT);
 for (const spec of Object.values(ARCHETYPES)) {
   spec.headCss = rgbCss(spec.head);
@@ -216,7 +228,8 @@ function createFlashSprite(rgb, size) {
   const ctx = off.getContext('2d');
   const grad = ctx.createRadialGradient(c, c, 0, c, c, c);
   grad.addColorStop(0, rgba(rgb, 1));
-  grad.addColorStop(0.45, rgba(rgb, 0.35));
+  grad.addColorStop(0.28, rgba(rgb, 0.42));
+  grad.addColorStop(0.65, rgba(rgb, 0.08));
   grad.addColorStop(1, rgba(rgb, 0));
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
@@ -583,7 +596,7 @@ function FireworksCanvas({
       cornerPosesValid = true;
     }
 
-    function resize() {
+    function resize(force = false) {
       const rect = canvas.getBoundingClientRect();
       width = rect.width || window.innerWidth || 1280;
       height = rect.height || window.innerHeight || 720;
@@ -596,10 +609,10 @@ function FireworksCanvas({
       const dpr = Math.min(window.devicePixelRatio || 1, nextMobilePerf ? 1 : DPR_MAX);
 
       // Guard address-bar vertikal khusus mobile
-      if (nextMobilePerf && width === lastW && Math.abs(height - lastH) < 120 && dpr === lastDpr) {
+      if (!force && nextMobilePerf && width === lastW && Math.abs(height - lastH) < 120 && dpr === lastDpr) {
         return;
       }
-      if (width === lastW && height === lastH && dpr === lastDpr) return;
+      if (!force && width === lastW && height === lastH && dpr === lastDpr) return;
 
       isNarrow = nextNarrow;
       isPortrait = nextPortrait;
@@ -622,7 +635,7 @@ function FireworksCanvas({
           ? clamp(height / 640, 0.5, 0.78)
           : baseScale;
       burstScale = isPortrait
-        ? clamp(width / 960, 0.36, 0.56)
+        ? clamp(width / 760, 0.48, 0.68)
         : isShort
           ? clamp(height / 760, 0.44, 0.72)
           : baseScale;
@@ -656,14 +669,14 @@ function FireworksCanvas({
     function addSmoke(x, y, smokeKey, intensity, maxAlphaOverride) {
       const mobileScale = isMobilePerf || currentTier === 'potato' ? 0.65 : 1;
       const alphaScale = isMobilePerf || currentTier === 'potato' ? 0.75 : 1;
-      const size = rand(170, 260) * burstScale * intensity * mobileScale;
-      const grow = rand(30, 52) * burstScale * mobileScale;
+      const size = clamp(rand(130, 195) * burstScale * intensity * mobileScale, 70, 260);
+      const grow = rand(18, 30) * burstScale * mobileScale;
       const maxAlpha = (maxAlphaOverride != null
         ? (reducedMotion ? maxAlphaOverride * 0.62 : maxAlphaOverride)
         : (reducedMotion ? 0.36 : 0.58)) * alphaScale;
       const vx = rand(-10, 10) * burstScale;
       const vy = rand(-22, -10) * burstScale;
-      const life = rand(2.5, 4.0);
+      const life = rand(2.2, 3.5);
 
       if (smokes.length < maxSmokes) {
         smokes.push({ x, y, vx, vy, size, grow, maxAlpha, life, age: 0, smokeKey });
@@ -680,8 +693,8 @@ function FireworksCanvas({
       const baseOpacity = options.opacity != null ? options.opacity : 0.16 * intensity;
       const mobileScale = isMobilePerf || currentTier === 'potato' ? 0.68 : 1;
       const opacity = clamp(isMobilePerf ? baseOpacity * 1.1 : baseOpacity, 0.06, 0.28);
-      const radius = rand(options.minRadius ?? 140, options.maxStartRadius ?? 230) * burstScale * intensity * mobileScale;
-      const maxRadius = rand(options.minEndRadius ?? 260, options.maxEndRadius ?? 390) * burstScale * intensity * mobileScale;
+      const radius = Math.min(rand(options.minRadius ?? 120, options.maxStartRadius ?? 185) * burstScale * intensity * mobileScale, 260);
+      const maxRadius = Math.min(rand(options.minEndRadius ?? 210, options.maxEndRadius ?? 300) * burstScale * intensity * mobileScale, isMobilePerf || currentTier === 'potato' ? 300 : 400);
       const life = options.life ?? rand(0.38, 0.62);
 
       if (flashes.length < maxFlashes) {
@@ -1104,7 +1117,7 @@ function FireworksCanvas({
           startX: c.x,
           startY: c.y,
           curve: rand(-20, 20) * rocketScale,
-          duration: rand(0.36, 0.5),
+          duration: rand(0.44, 0.56),
           hero: false,
           maxTrail: 12,
           burstOptions: { countScale: isNarrow ? 0.74 : width < 768 ? 0.8 : 0.88 },
@@ -1114,7 +1127,7 @@ function FireworksCanvas({
         startX: width * 0.5,
         startY: height + 16,
         curve: 0,
-        duration: 0.44,
+        duration: 0.58,
         hero: true,
       });
       schedule(
@@ -1123,18 +1136,18 @@ function FireworksCanvas({
           if ((modeRef.current !== 'finale' && modeRef.current !== 'celebration') || hidden) return;
           launchRocket(width * 0.28, height * 0.38, 'magentaRibbon', rand(1.08, 1.24), {
             curve: rand(-20, 20) * rocketScale,
-            duration: rand(0.48, 0.64),
+            duration: rand(0.52, 0.66),
             hero: false,
             burstOptions: isMobilePerf ? { countScale: 0.82 } : undefined,
           });
           launchRocket(width * 0.72, height * 0.38, 'coralRibbon', rand(1.08, 1.24), {
             curve: rand(-20, 20) * rocketScale,
-            duration: rand(0.48, 0.64),
+            duration: rand(0.52, 0.66),
             hero: false,
             burstOptions: isMobilePerf ? { countScale: 0.82 } : undefined,
           });
         },
-        340
+        480
       );
     }
 
@@ -1194,8 +1207,10 @@ function FireworksCanvas({
       );
     }
 
-    function startCelebration() {
-      const startDelay = isMobilePerf ? 380 : 220;
+    function startCelebration(fromFinale = false) {
+      const startDelay = fromFinale
+        ? (isMobilePerf ? 1500 : 1350)
+        : (isMobilePerf ? 380 : 220);
       schedule(
         modeTimers,
         () => {
@@ -1254,7 +1269,7 @@ function FireworksCanvas({
         if (prevMode === 'fuse' || prevMode === 'fuse-critical') {
           fuseSparks.length = 0;
         }
-        startCelebration();
+        startCelebration(prevMode === 'finale');
       }
     }
 
@@ -1315,7 +1330,7 @@ function FireworksCanvas({
         r.age += dt;
         const t = clamp(r.age / r.duration, 0, 1);
         const inv = 1 - t;
-        const eased = 1 - inv * inv * Math.pow(inv, 0.2);
+        const eased = 1 - inv * inv * inv;
         const prevX = r.x;
         const prevY = r.y;
         r.x = r.startX + (r.targetX - r.startX) * eased + Math.sin(t * Math.PI) * r.curve;
@@ -1335,10 +1350,31 @@ function FireworksCanvas({
       }
 
       const dt60 = dt * 60;
+      // Precompute per-frame drag multipliers
+      const dragStrobe = Math.pow(0.94, dt60);
+      const dragConfetti = Math.pow(0.978, dt60);
+      const dragFuse = Math.pow(0.96, dt60);
+      // Precompute common particle drag values
+      const d0958 = Math.pow(0.958, dt60);
+      const d0962 = Math.pow(0.962, dt60);
+      const d0963 = Math.pow(0.963, dt60);
+      const d0966 = Math.pow(0.966, dt60);
+      const d0967 = Math.pow(0.967, dt60);
+      const d0968 = Math.pow(0.968, dt60);
+
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.age += dt;
-        const drag = Math.pow(p.drag, dt60);
+        let drag;
+        switch (p.drag) {
+          case 0.958: drag = d0958; break;
+          case 0.962: drag = d0962; break;
+          case 0.963: drag = d0963; break;
+          case 0.966: drag = d0966; break;
+          case 0.967: drag = d0967; break;
+          case 0.968: drag = d0968; break;
+          default: drag = Math.pow(p.drag, dt60);
+        }
         p.vx *= drag;
         p.vy = p.vy * drag + p.gravity * dt;
         p.x += p.vx * dt;
@@ -1374,9 +1410,8 @@ function FireworksCanvas({
       for (let i = strobes.length - 1; i >= 0; i--) {
         const s = strobes[i];
         s.age += dt;
-        const drag = Math.pow(s.drag, dt60);
-        s.vx *= drag;
-        s.vy = s.vy * drag + s.gravity * dt;
+        s.vx *= dragStrobe;
+        s.vy = s.vy * dragStrobe + s.gravity * dt;
         s.x += s.vx * dt;
         s.y += s.vy * dt;
         if (s.age >= s.life) {
@@ -1410,9 +1445,8 @@ function FireworksCanvas({
       for (let i = confetti.length - 1; i >= 0; i--) {
         const c = confetti[i];
         c.age += dt;
-        const drag = Math.pow(c.drag, dt60);
-        c.vx *= drag;
-        c.vy = c.vy * drag + c.gravity * dt;
+        c.vx *= dragConfetti;
+        c.vy = c.vy * dragConfetti + c.gravity * dt;
         c.x += (c.vx + Math.sin(c.age * c.swayFreq + c.phase) * c.swayAmp) * dt;
         c.y += c.vy * dt;
         c.angle += c.spin * dt;
@@ -1479,9 +1513,8 @@ function FireworksCanvas({
         for (let i = fuseSparks.length - 1; i >= 0; i--) {
           const sp = fuseSparks[i];
           sp.age += dt;
-          const drag = Math.pow(sp.drag, dt60);
-          sp.vx *= drag;
-          sp.vy = sp.vy * drag + sp.gravity * dt;
+          sp.vx *= dragFuse;
+          sp.vy = sp.vy * dragFuse + sp.gravity * dt;
           sp.prevX = sp.x;
           sp.prevY = sp.y;
           sp.x += sp.vx * dt;
@@ -1548,7 +1581,8 @@ function FireworksCanvas({
         const uv = smokeUVs[sm.smokeKey];
         if (!uv) continue;
         const t = sm.age / sm.life;
-        const fade = t < 0.16 ? t / 0.16 : Math.pow(Math.max(0, 1 - (t - 0.16) / 0.84), 1.4);
+        const idx = clamp(Math.round(t * 255), 0, 255);
+        const fade = t < 0.16 ? t / 0.16 : FADE_POW_140[idx];
         ctx.globalAlpha = fade * sm.maxAlpha;
         ctx.drawImage(spriteAtlas, uv.x, uv.y, uv.w, uv.h, sm.x - sm.size / 2, sm.y - sm.size / 2, sm.size, sm.size);
       }
@@ -1704,8 +1738,8 @@ function FireworksCanvas({
 
       // Layer D: Ekor partikel (true batching, satu beginPath/stroke per bucket)
       ctx.globalCompositeOperation = 'lighter';
-      ctx.lineCap = lowTier ? 'butt' : 'round';
-      ctx.lineJoin = lowTier ? 'bevel' : 'round';
+      ctx.lineCap = 'butt';
+      ctx.lineJoin = 'bevel';
 
       for (let b = 0; b < STROKE_BUCKET_COUNT; b++) {
         strokeBucketItems[b].length = 0;
@@ -1715,7 +1749,8 @@ function FireworksCanvas({
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         const t = clamp(p.age / p.life, 0, 1);
-        const alpha = Math.pow(1 - t, 1.35) * p.alphaScale;
+        const idx = clamp(Math.round(t * 255), 0, 255);
+        const alpha = FADE_POW_135[idx] * p.alphaScale;
         p._alpha = alpha <= 0.02 ? 0 : alpha;
         p._t = t;
         if (p._alpha === 0 || p.hCount < 2) continue;
@@ -1758,7 +1793,7 @@ function FireworksCanvas({
       }
 
       const roleWidths = lowTier
-        ? [1.1 * burstScale, 1.95 * burstScale, 2.85 * burstScale]
+        ? [1.3 * burstScale, 2.25 * burstScale, 3.2 * burstScale]
         : [1.15 * burstScale, 2.15 * burstScale, 3.15 * burstScale];
 
       for (let slot = 0; slot < STROKE_SLOT_COUNT; slot++) {
@@ -1789,46 +1824,53 @@ function FireworksCanvas({
       }
 
       // Pass D2: Glow sprites
+      let lastAlpha = -1;
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         const a = p._alpha * 0.86;
-        if (a > 0.05) {
+        if (a > 0.1) {
+          const q = Math.round(a * 10) * 0.1;
+          if (q !== lastAlpha) { ctx.globalAlpha = q; lastAlpha = q; }
           const uv = glowUVs[p.glowKey] || glowUVs.white;
-          const sw = p.headWidth * (lowTier ? 4.4 : 6.0);
-          ctx.globalAlpha = a;
+          const sw = p.headWidth * (lowTier ? 5.2 : 6.0);
           ctx.drawImage(spriteAtlas, uv.x, uv.y, uv.w, uv.h, p.x - sw / 2, p.y - sw / 2, sw, sw);
         }
       }
 
       // Pass D3: Glint sprites
       let glintCount = 0;
+      const glintLimit = lowTier ? MAX_MOBILE_GLINTS : MAX_DESKTOP_GLINTS;
+      lastAlpha = -1;
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         if (p._alpha > 0 && p.hasGlint && p._t > 0.06 && p._t < 0.78) {
-          if (lowTier) {
-            if (glintCount >= MAX_MOBILE_GLINTS) break;
-            glintCount++;
-          }
+          if (glintCount >= glintLimit) break;
+          glintCount++;
           const pulse = 0.6 + 0.4 * Math.sin(p.age * 11 + p.glintSize);
           const gs = p.glintSize * p._alpha * pulse;
-          ctx.globalAlpha = p._alpha * 0.95;
+          const a = p._alpha * 0.95;
+          const q = Math.round(a * 10) * 0.1;
+          if (q !== lastAlpha) { ctx.globalAlpha = q; lastAlpha = q; }
           ctx.drawImage(spriteAtlas, glintUV.x, glintUV.y, glintUV.w, glintUV.h, p.x - gs / 2, p.y - gs / 2, gs, gs);
         }
       }
 
       // Layer E: Strobes
-      const strobeCutoff = lowTier ? 0.06 : 0.025;
+      const strobeCutoff = lowTier ? 0.12 : 0.08;
+      lastAlpha = -1;
       for (let i = 0; i < strobes.length; i++) {
         const s = strobes[i];
         const t = clamp(s.age / s.life, 0, 1);
-        const fade = Math.pow(1 - t, 1.25);
+        const idx = clamp(Math.round(t * 255), 0, 255);
+        const fade = FADE_POW_125[idx];
         const sn = Math.sin(s.age * s.freq + s.phase);
         const twinkle = sn > 0 ? 0.2 + 0.8 * sn * sn : 0.2;
         const a = fade * twinkle;
         if (a <= strobeCutoff) continue;
+        const q = Math.round(a * 10) * 0.1;
+        if (q !== lastAlpha) { ctx.globalAlpha = q; lastAlpha = q; }
         const uv = glowUVs[s.glowKey] || glowUVs.white;
         const sw = s.size * (0.75 + 0.35 * twinkle);
-        ctx.globalAlpha = a * 0.9;
         ctx.drawImage(spriteAtlas, uv.x, uv.y, uv.w, uv.h, s.x - sw / 2, s.y - sw / 2, sw, sw);
       }
 
@@ -1876,33 +1918,79 @@ function FireworksCanvas({
           }
         }
       } else {
+        // Clear buckets
+        for (let ci = 0; ci < CONFETTI_COLORS.length; ci++) confettiSolidBuckets[ci].length = 0;
+        confettiFadeList.length = 0;
+
+        // Partition
         for (let i = 0; i < confetti.length; i++) {
           const c = confetti[i];
+          const t = c.age / c.life;
+          if (t < 0.75 && c.kind !== 'glitter') {
+            confettiSolidBuckets[c.colorIdx].push(c);
+          } else {
+            confettiFadeList.push(c);
+          }
+        }
+
+        // Solid non-glitter: batched rotated quads per color
+        ctx.globalAlpha = 0.92;
+        for (let ci = 0; ci < CONFETTI_COLORS.length; ci++) {
+          const list = confettiSolidBuckets[ci];
+          if (list.length === 0) continue;
+          ctx.fillStyle = CONFETTI_COLORS[ci];
+          ctx.beginPath();
+          for (let j = 0; j < list.length; j++) {
+            const c = list[j];
+            const fw = Math.max(1.2, c.w * Math.abs(Math.cos(c.age * c.flipFreq + c.phase)));
+            const cos = Math.cos(c.angle);
+            const sin = Math.sin(c.angle);
+            const ux = (fw * 0.5) * cos;
+            const uy = (fw * 0.5) * sin;
+            const vx = -(c.h * 0.5) * sin;
+            const vy = (c.h * 0.5) * cos;
+            ctx.moveTo(c.x - ux - vx, c.y - uy - vy);
+            ctx.lineTo(c.x + ux - vx, c.y + uy - vy);
+            ctx.lineTo(c.x + ux + vx, c.y + uy + vy);
+            ctx.lineTo(c.x - ux + vx, c.y - uy + vy);
+            ctx.closePath();
+          }
+          ctx.fill();
+        }
+
+        // Fading & glitter: individual draws with alpha quantization
+        let lastAlpha = -1;
+        for (let j = 0; j < confettiFadeList.length; j++) {
+          const c = confettiFadeList[j];
           const t = c.age / c.life;
           const fade = t < 0.75 ? 1 : Math.max(0, (1 - t) / 0.25);
           if (fade <= 0.02) continue;
           ctx.fillStyle = CONFETTI_COLORS[c.colorIdx];
           if (c.kind === 'glitter') {
-            ctx.setTransform(transformScale, 0, 0, transformScale, 0, 0);
-            ctx.globalAlpha = fade * (0.35 + 0.65 * Math.abs(Math.sin(c.age * 11 + c.phase)));
+            const a = fade * (0.35 + 0.65 * Math.abs(Math.sin(c.age * 11 + c.phase)));
+            const q = Math.round(a * 10) * 0.1;
+            if (q !== lastAlpha) { ctx.globalAlpha = q; lastAlpha = q; }
             ctx.fillRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h);
           } else {
+            const a = fade * 0.92;
+            const q = Math.round(a * 10) * 0.1;
+            if (q !== lastAlpha) { ctx.globalAlpha = q; lastAlpha = q; }
             const fw = Math.max(1.2, c.w * Math.abs(Math.cos(c.age * c.flipFreq + c.phase)));
             const cos = Math.cos(c.angle);
             const sin = Math.sin(c.angle);
-            ctx.setTransform(
-              transformScale * cos,
-              transformScale * sin,
-              -transformScale * sin,
-              transformScale * cos,
-              transformScale * c.x,
-              transformScale * c.y
-            );
-            ctx.globalAlpha = fade * 0.92;
-            ctx.fillRect(-fw / 2, -c.h / 2, fw, c.h);
+            const ux = (fw * 0.5) * cos;
+            const uy = (fw * 0.5) * sin;
+            const vx = -(c.h * 0.5) * sin;
+            const vy = (c.h * 0.5) * cos;
+            ctx.beginPath();
+            ctx.moveTo(c.x - ux - vx, c.y - uy - vy);
+            ctx.lineTo(c.x + ux - vx, c.y + uy - vy);
+            ctx.lineTo(c.x + ux + vx, c.y + uy + vy);
+            ctx.lineTo(c.x - ux + vx, c.y - uy + vy);
+            ctx.closePath();
+            ctx.fill();
           }
         }
-        ctx.setTransform(transformScale, 0, 0, transformScale, 0, 0);
       }
 
       ctx.globalCompositeOperation = 'source-over';
@@ -1915,7 +2003,21 @@ function FireworksCanvas({
     applyMode(modeRef.current);
     rafId = requestAnimationFrame(draw);
 
-    window.addEventListener('resize', resize);
+    let fullscreenResizeTimer = null;
+    const handleResize = () => resize(false);
+    const handleFullscreenChange = () => {
+      resize(true);
+      if (fullscreenResizeTimer) clearTimeout(fullscreenResizeTimer);
+      // Android Chrome dapat melaporkan tinggi pra-fullscreen pada tick sinkron fullscreenchange.
+      fullscreenResizeTimer = setTimeout(() => {
+        fullscreenResizeTimer = null;
+        resize(true);
+      }, 180);
+    };
+
+    window.addEventListener('resize', handleResize);
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
     window.addEventListener('pointerdown', handlePointerDown);
     document.addEventListener('visibilitychange', handleVisibility);
     mq.addEventListener('change', handleMotionChange);
@@ -1924,7 +2026,10 @@ function FireworksCanvas({
       cancelAnimationFrame(rafId);
       clearTimerSet(modeTimers);
       clearTimerSet(fxTimers);
-      window.removeEventListener('resize', resize);
+      if (fullscreenResizeTimer) clearTimeout(fullscreenResizeTimer);
+      window.removeEventListener('resize', handleResize);
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
       window.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('visibilitychange', handleVisibility);
       mq.removeEventListener('change', handleMotionChange);

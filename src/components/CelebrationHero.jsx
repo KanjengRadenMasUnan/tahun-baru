@@ -34,13 +34,40 @@ function CelebrationHero({ onReplayCountdown, haloRef = null }) {
 
         <div className="celebration-year">
           <svg className="star-flare star-flare--top-left" viewBox="0 0 48 48" aria-hidden="true">
+            <defs>
+              <radialGradient id="star-flare-glow-1" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.75" />
+                <stop offset="35%" stopColor="#d2c4ff" stopOpacity="0.38" />
+                <stop offset="100%" stopColor="#d2c4ff" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <circle className="star-flare-glow" cx="24" cy="24" r="34" fill="url(#star-flare-glow-1)" />
             <path d="M24 0 Q25 22 48 24 Q25 26 24 48 Q23 26 0 24 Q23 22 24 0 Z" fill="#ffffff" />
           </svg>
-          <span className="year-digits">2027</span>
+          <span className="year-digits-wrap">
+            <span className="year-digits-shadow" aria-hidden="true">2027</span>
+            <span className="year-digits">2027</span>
+          </span>
           <svg className="star-flare star-flare--mid" viewBox="0 0 48 48" aria-hidden="true">
+            <defs>
+              <radialGradient id="star-flare-glow-2" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.75" />
+                <stop offset="35%" stopColor="#d2c4ff" stopOpacity="0.38" />
+                <stop offset="100%" stopColor="#d2c4ff" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <circle className="star-flare-glow" cx="24" cy="24" r="34" fill="url(#star-flare-glow-2)" />
             <path d="M24 0 Q25 22 48 24 Q25 26 24 48 Q23 26 0 24 Q23 22 24 0 Z" fill="#ffffff" />
           </svg>
           <svg className="star-flare star-flare--bottom-right" viewBox="0 0 48 48" aria-hidden="true">
+            <defs>
+              <radialGradient id="star-flare-glow-3" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.75" />
+                <stop offset="35%" stopColor="#d2c4ff" stopOpacity="0.38" />
+                <stop offset="100%" stopColor="#d2c4ff" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <circle className="star-flare-glow" cx="24" cy="24" r="34" fill="url(#star-flare-glow-3)" />
             <path d="M24 0 Q25 22 48 24 Q25 26 24 48 Q23 26 0 24 Q23 22 24 0 Z" fill="#ffffff" />
           </svg>
         </div>

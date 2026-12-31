@@ -2,11 +2,19 @@ import { useState, useEffect, useRef } from 'react';
 import './CityVideoBackground.css';
 
 const FADE_OUT_MS = 550;
+const FADE_IN_MS = 1100;
 
-function CityVideoBackground({ visible = false, shouldPreload = false, allowVideo = true }) {
+function CityVideoBackground({
+  visible = false,
+  shouldPreload = false,
+  allowVideo = true,
+  warmUp = false,
+  onFailed = undefined,
+}) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const videoRef = useRef(null);
+  const wasActiveRef = useRef(false);
   const wasVisibleRef = useRef(false);
   const preloadedRef = useRef(false);
   const pauseTimerRef = useRef(null);
@@ -35,21 +43,31 @@ function CityVideoBackground({ visible = false, shouldPreload = false, allowVide
     const video = videoRef.current;
     if (!allowVideo) {
       if (video) video.pause();
+      wasActiveRef.current = false;
       wasVisibleRef.current = false;
       return;
     }
     if (failed || !video) {
+      wasActiveRef.current = visible || warmUp;
       wasVisibleRef.current = visible;
       return;
     }
 
-    if (visible) {
-      const fadingOut = pauseTimerRef.current !== null;
+    const shouldPlay = visible || warmUp;
+    const wasActive = wasActiveRef.current;
+    const fadingOut = pauseTimerRef.current !== null;
+
+    if (shouldPlay) {
       if (fadingOut) {
         clearTimeout(pauseTimerRef.current);
         pauseTimerRef.current = null;
       }
-      if (!wasVisibleRef.current && !fadingOut) {
+      // Ensure media is muted before play() so mobile autoplay policies allow it
+      video.defaultMuted = true;
+      video.muted = true;
+      if (video.readyState >= 2) setReady(true);
+      // Seek to 0 ONLY on cold start (not transitioning from warmUp→visible)
+      if (!wasActive && !fadingOut) {
         try {
           video.currentTime = 0;
         } catch {
@@ -57,19 +75,34 @@ function CityVideoBackground({ visible = false, shouldPreload = false, allowVide
         }
       }
       video.play().catch(() => {});
-    } else if (wasVisibleRef.current) {
+    } else if (wasActive) {
+      // Pause after fade-out when hiding from visible, or immediately if only warmUp cancelled
+      const delay = wasVisibleRef.current ? FADE_OUT_MS : 0;
       pauseTimerRef.current = setTimeout(() => {
         pauseTimerRef.current = null;
         video.pause();
-      }, FADE_OUT_MS);
-    } else {
-      video.pause();
+      }, delay);
     }
 
+    wasActiveRef.current = shouldPlay;
     wasVisibleRef.current = visible;
-  }, [visible, failed, allowVideo]);
+  }, [visible, warmUp, failed, allowVideo]);
 
   const isVisible = visible && ready && !failed && allowVideo;
+
+  useEffect(() => {
+    if (!isVisible) {
+      document.body.classList.remove('city-video-active');
+      return;
+    }
+    const timer = setTimeout(() => {
+      document.body.classList.add('city-video-active');
+    }, FADE_IN_MS);
+    return () => {
+      clearTimeout(timer);
+      document.body.classList.remove('city-video-active');
+    };
+  }, [isVisible]);
 
   return (
     <div
@@ -82,13 +115,18 @@ function CityVideoBackground({ visible = false, shouldPreload = false, allowVide
           ref={videoRef}
           className="city-video-el"
           src="/city-drone.mp4"
+          autoPlay
           loop
           muted
           playsInline
           preload={shouldPreload ? 'auto' : 'metadata'}
           onLoadedData={() => setReady(true)}
           onCanPlay={() => setReady(true)}
-          onError={() => setFailed(true)}
+          onPlaying={() => setReady(true)}
+          onError={() => {
+            setFailed(true);
+            onFailed?.();
+          }}
         />
       )}
       <div className="city-video-overlay" />

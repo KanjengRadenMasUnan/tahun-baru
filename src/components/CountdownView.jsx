@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Volume2, VolumeX } from 'lucide-react';
+import { Volume2, VolumeX, Maximize2, Minimize2 } from 'lucide-react';
 import { getTimeLeft, getCountdownStage } from '../utils/datePhase.js';
 import './CountdownView.css';
 
@@ -55,6 +55,10 @@ function CountdownView({
   onSkipToCelebration,
   onNearTarget,
   onStageChange,
+  isExiting = false,
+  fullscreenSupported = false,
+  isFullscreen = false,
+  onToggleFullscreen,
 }) {
   const [time, setTime] = useState(() => getTimeLeft(targetMs));
   const [criticalDisplay, setCriticalDisplay] = useState(() => {
@@ -70,6 +74,8 @@ function CountdownView({
   }, [targetMs]);
 
   useEffect(() => {
+    if (isExiting) return undefined;
+
     const sync = () => {
       const next = getTimeLeft(targetMs);
       setTime((prev) =>
@@ -108,7 +114,7 @@ function CountdownView({
     return () => {
       if (timerId) clearTimeout(timerId);
     };
-  }, [targetMs, onComplete, onNearTarget, onStageChange]);
+  }, [targetMs, onComplete, onNearTarget, onStageChange, isExiting]);
 
   const handleToggleAudio = useCallback(
     (e) => {
@@ -142,25 +148,46 @@ function CountdownView({
     [onSkipToCelebration]
   );
 
+  const handleToggleFullscreen = useCallback(
+    (e) => {
+      e.stopPropagation();
+      onToggleFullscreen?.();
+    },
+    [onToggleFullscreen]
+  );
+
   const stage = getCountdownStage(time.total);
   const isFocus = stage === 'focus' || stage === 'critical';
-  const isCritical = stage === 'critical';
-  if (isCritical && criticalDisplay !== time.seconds) {
+  const isCritical = stage === 'critical' || isExiting;
+  if (stage === 'critical' && criticalDisplay !== time.seconds) {
     setCriticalDisplay(time.seconds);
   }
 
   return (
-    <section className={`countdown-view${isFocus ? ' countdown-view--focus' : ''}${isCritical ? ' countdown-view--critical' : ''}`} aria-label="Hitung mundur tahun baru">
+    <section className={`countdown-view${isFocus ? ' countdown-view--focus' : ''}${isCritical ? ' countdown-view--critical' : ''}${isExiting ? ' countdown-view--exiting' : ''}`} aria-label="Hitung mundur tahun baru">
       <header className="countdown-header">
         <div className="logo">NYE 2027</div>
-        <button
-          type="button"
-          className="audio-btn"
-          onClick={handleToggleAudio}
-          aria-label={audioEnabled ? 'Matikan suara' : 'Nyalakan suara'}
-        >
-          {audioEnabled ? <Volume2 className="icon" /> : <VolumeX className="icon" />}
-        </button>
+        <div className="countdown-header-actions">
+          {fullscreenSupported && (
+            <button
+              type="button"
+              className="audio-btn"
+              data-fullscreen-toggle="true"
+              onClick={handleToggleFullscreen}
+              aria-label={isFullscreen ? 'Keluar layar penuh' : 'Masuk layar penuh'}
+            >
+              {isFullscreen ? <Minimize2 className="icon" /> : <Maximize2 className="icon" />}
+            </button>
+          )}
+          <button
+            type="button"
+            className="audio-btn"
+            onClick={handleToggleAudio}
+            aria-label={audioEnabled ? 'Matikan suara' : 'Nyalakan suara'}
+          >
+            {audioEnabled ? <Volume2 className="icon" /> : <VolumeX className="icon" />}
+          </button>
+        </div>
       </header>
 
       <div className="countdown-content" aria-hidden={isCritical}>

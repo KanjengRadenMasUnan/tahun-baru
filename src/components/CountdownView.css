@@ -17,6 +17,8 @@
   pointer-events: none;
   color: var(--text);
   font-family: var(--font-sans);
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .countdown-header {
@@ -25,6 +27,12 @@
   justify-content: space-between;
   align-items: center;
   z-index: 10;
+}
+
+.countdown-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .logo {
@@ -299,6 +307,21 @@
   opacity: 0.92;
 }
 
+.countdown-view--exiting {
+  opacity: 0;
+  transform: scale(1.12);
+  pointer-events: none;
+  transition:
+    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.countdown-view--exiting .countdown-header,
+.countdown-view--exiting .countdown-footer {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .critical-stage {
   position: fixed;
   inset: 0;
@@ -422,7 +445,7 @@
     letter-spacing: 0.24em;
   }
   .year-title {
-    font-size: clamp(2.6rem, 12vw, 4rem);
+    font-size: clamp(3rem, 13.5vw, 4.4rem);
   }
   .countdown-content {
     gap: 12px;
@@ -471,7 +494,11 @@
     padding: 76px 16px 96px;
   }
   .countdown-view--critical .critical-digit {
-    font-size: clamp(5.8rem, min(45vw, 40vh), 13.5rem);
+    font-size: clamp(5.2rem, min(48vw, 40vh), 13.5rem);
+  }
+  .smooth-char--critical {
+    min-width: 1.25em;
+    padding: 0.06em 0.1em;
   }
   .countdown-view--critical .critical-label {
     font-size: 0.7rem;
@@ -494,6 +521,7 @@
     font-size: 0.72rem;
     white-space: nowrap;
     border-radius: 9px;
+    min-height: 40px;
   }
   .date-note {
     font-size: 0.62rem;
@@ -568,7 +596,8 @@
   .countdown-footer,
   .ghost-btn,
   .audio-btn,
-  .critical-stage {
+  .critical-stage,
+  .countdown-view--exiting {
     transition: none !important;
   }
 }

@@ -24,15 +24,15 @@
 }
 
 .finale-transition--burst .finale-flash {
-  animation: finaleFlash 0.6s ease-out 0ms forwards;
+  animation: finaleFlash 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0ms forwards;
 }
 
 @keyframes finaleFlash {
   0% {
     opacity: 0;
   }
-  50% {
-    opacity: 0.55;
+  18% {
+    opacity: 0.58;
   }
   100% {
     opacity: 0;
@@ -117,8 +117,8 @@
 
 .finale-skip {
   position: fixed;
-  bottom: 24px;
-  right: 24px;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  right: max(20px, env(safe-area-inset-right));
   z-index: 25;
   pointer-events: auto;
 }

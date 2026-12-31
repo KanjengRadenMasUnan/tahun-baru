@@ -1,7 +1,10 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react()], // sesuaikan dengan plugin Anda
+  server: {
+    allowedHosts: true,  // atau ['.trycloudflare.com']
+    host: true,
+  },
 })

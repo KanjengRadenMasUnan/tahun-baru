@@ -1,8 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Volume2, VolumeX, Menu, X } from 'lucide-react';
+import { Volume2, VolumeX, Menu, X, Maximize2, Minimize2 } from 'lucide-react';
 import './Navbar.css';
 
-function Navbar({ audioEnabled, onToggleAudio, onSalvo, onOpenInfo, onHome }) {
+function Navbar({
+  audioEnabled,
+  onToggleAudio,
+  onSalvo,
+  onOpenInfo,
+  onHome,
+  fullscreenSupported = false,
+  isFullscreen = false,
+  onToggleFullscreen,
+}) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const handleToggleMenu = useCallback(() => setIsMenuOpen((prev) => !prev), []);
@@ -29,6 +38,26 @@ function Navbar({ audioEnabled, onToggleAudio, onSalvo, onOpenInfo, onHome }) {
     },
     [handleCloseMenu, onOpenInfo]
   );
+
+  const handleToggleFullscreen = useCallback(
+    (e) => {
+      e.stopPropagation();
+      onToggleFullscreen?.();
+    },
+    [onToggleFullscreen]
+  );
+
+  const fullscreenButton = fullscreenSupported ? (
+    <button
+      type="button"
+      className="nav-btn nav-btn--audio"
+      data-fullscreen-toggle="true"
+      onClick={handleToggleFullscreen}
+      aria-label={isFullscreen ? 'Keluar layar penuh' : 'Masuk layar penuh'}
+    >
+      {isFullscreen ? <Minimize2 className="nav-icon" /> : <Maximize2 className="nav-icon" />}
+    </button>
+  ) : null;
 
   const audioButton = (
     <button
@@ -58,6 +87,7 @@ function Navbar({ audioEnabled, onToggleAudio, onSalvo, onOpenInfo, onHome }) {
         <button type="button" className="nav-btn nav-btn--rayakan" onClick={onSalvo}>
           RAYAKAN
         </button>
+        {fullscreenButton}
         {audioButton}
       </div>
 
@@ -71,6 +101,7 @@ function Navbar({ audioEnabled, onToggleAudio, onSalvo, onOpenInfo, onHome }) {
         >
           {isMenuOpen ? <X className="nav-icon" /> : <Menu className="nav-icon" />}
         </button>
+        {fullscreenButton}
         {audioButton}
       </div>
 

@@ -27,6 +27,8 @@ body {
   min-height: 100%;
   overflow-x: hidden;
   background-color: #050318;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -52,11 +54,22 @@ body::before {
   pointer-events: none;
 }
 
+body.city-video-active::before {
+  display: none;
+}
+
 #root {
   width: 100%;
   min-height: 100svh;
+  min-height: 100dvh;
   position: relative;
   overflow-x: hidden;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 ::selection {
@@ -71,7 +84,7 @@ body::before {
 
 .wish-toast {
   position: fixed;
-  top: 88px;
+  top: calc(76px + env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 60;

@@ -69,14 +69,21 @@ async function bakeExplosionBuffers() {
     return offline.startRendering();
   }
 
-  // Build 3 combined explosion buffers (boom + crack + tail mixed into ONE buffer each)
-  const built = [];
-  for (let v = 0; v < 3; v++) {
-    const boomDur = 0.42 + v * 0.11; // 0.42, 0.53, 0.64
-    const crackDur = 0.07;
-    const tailDur = 1.15;
-    const totalDur = Math.max(boomDur, tailDur) + 0.05; // enough to capture full tail
-    const buf = await renderGraph(totalDur, (ctx, dest, now) => {
+  // Build all 6 buffers in parallel: 3 combined explosions + crack + pop + rumble
+  const [
+    boom0,
+    boom1,
+    boom2,
+    crackBuf,
+    popBuf,
+    rumbleBuf,
+  ] = await Promise.all([
+    // Variant 0: boomDur=0.42, totalDur=1.20
+    renderGraph(1.20, (ctx, dest, now) => {
+      const v = 0;
+      const boomDur = 0.42 + v * 0.11;
+      const crackDur = 0.07;
+      const tailDur = 1.15;
       // Layer 1: deep boom (sine sweep 96->28 Hz)
       {
         const osc = ctx.createOscillator();
@@ -127,71 +134,247 @@ async function bakeExplosionBuffers() {
         src.start(now, Math.random() * Math.max(0, noiseBuffer.duration - tailDur - 0.02), tailDur);
         src.stop(now + tailDur + 0.02);
       }
-    });
-    built.push(buf);
-  }
-  // Assign only after all promises resolve
-  explosionBoomBuffers = built;
+      // Layer 4: subtle crackle micro-pops (2-3 per variant, baked in)
+      const crackleCount = 2 + Math.floor(Math.random() * 2); // 2 or 3
+      for (let c = 0; c < crackleCount; c++) {
+        const delay = 0.25 + Math.random() * 0.65;
+        const popDur = 0.015 + Math.random() * 0.02;
+        const freq = 1600 + Math.random() * 2200;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = freq;
+        filter.Q.value = 1.6;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.18, now + delay);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + popDur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(dest);
+        src.start(now + delay, Math.random() * Math.max(0, noiseBuffer.duration - popDur - 0.02), popDur);
+        src.stop(now + delay + popDur + 0.01);
+      }
+    }),
+    // Variant 1: boomDur=0.53, totalDur=1.20
+    renderGraph(1.20, (ctx, dest, now) => {
+      const v = 1;
+      const boomDur = 0.42 + v * 0.11;
+      const crackDur = 0.07;
+      const tailDur = 1.15;
+      // Layer 1: deep boom (sine sweep 96->28 Hz)
+      {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        const gain = ctx.createGain();
+        const jitter = 1 + (v * 0.08 - 0.04);
+        const startFreq = 96 * jitter;
+        osc.frequency.setValueAtTime(startFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(28, now + boomDur);
+        gain.gain.setValueAtTime(0.62, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + boomDur);
+        osc.connect(gain);
+        gain.connect(dest);
+        osc.start(now);
+        osc.stop(now + boomDur + 0.02);
+      }
+      // Layer 2: crack transient (bandpass noise burst 900-2200 Hz)
+      {
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(900 + Math.random() * 1300, now);
+        filter.Q.value = 1.2;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.85, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + crackDur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(dest);
+        src.start(now, Math.random() * Math.max(0, noiseBuffer.duration - 0.09), crackDur);
+        src.stop(now + crackDur + 0.01);
+      }
+      // Layer 3: tail rumble (lowpass noise 850->130 Hz)
+      {
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(850 + Math.random() * 550, now);
+        filter.frequency.exponentialRampToValueAtTime(130, now + tailDur);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.56, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + tailDur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(dest);
+        src.start(now, Math.random() * Math.max(0, noiseBuffer.duration - tailDur - 0.02), tailDur);
+        src.stop(now + tailDur + 0.02);
+      }
+      // Layer 4: subtle crackle micro-pops (2-3 per variant, baked in)
+      const crackleCount = 2 + Math.floor(Math.random() * 2); // 2 or 3
+      for (let c = 0; c < crackleCount; c++) {
+        const delay = 0.25 + Math.random() * 0.65;
+        const popDur = 0.015 + Math.random() * 0.02;
+        const freq = 1600 + Math.random() * 2200;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = freq;
+        filter.Q.value = 1.6;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.18, now + delay);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + popDur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(dest);
+        src.start(now + delay, Math.random() * Math.max(0, noiseBuffer.duration - popDur - 0.02), popDur);
+        src.stop(now + delay + popDur + 0.01);
+      }
+    }),
+    // Variant 2: boomDur=0.64, totalDur=1.20
+    renderGraph(1.20, (ctx, dest, now) => {
+      const v = 2;
+      const boomDur = 0.42 + v * 0.11;
+      const crackDur = 0.07;
+      const tailDur = 1.15;
+      // Layer 1: deep boom (sine sweep 96->28 Hz)
+      {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        const gain = ctx.createGain();
+        const jitter = 1 + (v * 0.08 - 0.04);
+        const startFreq = 96 * jitter;
+        osc.frequency.setValueAtTime(startFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(28, now + boomDur);
+        gain.gain.setValueAtTime(0.62, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + boomDur);
+        osc.connect(gain);
+        gain.connect(dest);
+        osc.start(now);
+        osc.stop(now + boomDur + 0.02);
+      }
+      // Layer 2: crack transient (bandpass noise burst 900-2200 Hz)
+      {
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(900 + Math.random() * 1300, now);
+        filter.Q.value = 1.2;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.85, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + crackDur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(dest);
+        src.start(now, Math.random() * Math.max(0, noiseBuffer.duration - 0.09), crackDur);
+        src.stop(now + crackDur + 0.01);
+      }
+      // Layer 3: tail rumble (lowpass noise 850->130 Hz)
+      {
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(850 + Math.random() * 550, now);
+        filter.frequency.exponentialRampToValueAtTime(130, now + tailDur);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.56, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + tailDur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(dest);
+        src.start(now, Math.random() * Math.max(0, noiseBuffer.duration - tailDur - 0.02), tailDur);
+        src.stop(now + tailDur + 0.02);
+      }
+      // Layer 4: subtle crackle micro-pops (2-3 per variant, baked in)
+      const crackleCount = 2 + Math.floor(Math.random() * 2); // 2 or 3
+      for (let c = 0; c < crackleCount; c++) {
+        const delay = 0.25 + Math.random() * 0.65;
+        const popDur = 0.015 + Math.random() * 0.02;
+        const freq = 1600 + Math.random() * 2200;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = freq;
+        filter.Q.value = 1.6;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.18, now + delay);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + popDur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(dest);
+        src.start(now + delay, Math.random() * Math.max(0, noiseBuffer.duration - popDur - 0.02), popDur);
+        src.stop(now + delay + popDur + 0.01);
+      }
+    }),
+    // Crack buffer (0.12s)
+    renderGraph(0.12, (ctx, dest, now) => {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(900 + Math.random() * 1300, now);
+      filter.Q.value = 1.2;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(1, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(dest);
+      src.start(now, Math.random() * Math.max(0, noiseBuffer.duration - 0.09), 0.07);
+      src.stop(now + 0.08);
+    }),
+    // Pop buffer (0.05s)
+    renderGraph(0.05, (ctx, dest, now) => {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1600 + Math.random() * 2200;
+      filter.Q.value = 1.6;
+      const gain = ctx.createGain();
+      const popDur = 0.015 + Math.random() * 0.02;
+      gain.gain.setValueAtTime(1, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + popDur);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(dest);
+      src.start(now, Math.random() * Math.max(0, noiseBuffer.duration - popDur - 0.02), popDur);
+      src.stop(now + popDur + 0.01);
+    }),
+    // Rumble buffer (3.4s, loop=true, fade-in 0.18s, fade-out 0.8s)
+    renderGraph(3.4, (ctx, dest, now) => {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      src.loop = true; // continuous rumble for full 3.4s buffer
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(260 + Math.random() * 160, now);
+      const gain = ctx.createGain();
+      const fadeIn = 0.18;
+      const fadeOut = 0.8;
+      const rumbleDur = 3.4;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(1, now + fadeIn);
+      gain.gain.setValueAtTime(1, now + rumbleDur - fadeOut);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + rumbleDur);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(dest);
+      src.start(now);
+      src.stop(now + rumbleDur + 0.02);
+    }),
+  ]);
 
-  // Crack buffer (kept for fanBouquet whoosh)
-  explosionCrackBuffer = await renderGraph(0.12, (ctx, dest, now) => {
-    const src = ctx.createBufferSource();
-    src.buffer = noiseBuffer;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(900 + Math.random() * 1300, now);
-    filter.Q.value = 1.2;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(1, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(dest);
-    src.start(now, Math.random() * Math.max(0, noiseBuffer.duration - 0.09), 0.07);
-    src.stop(now + 0.08);
-  });
-
-  // Pop: bandpass noise micro-pop (1.6-3.8 kHz, 0.015-0.035s)
-  firecrackerPopBuffer = await renderGraph(0.05, (ctx, dest, now) => {
-    const src = ctx.createBufferSource();
-    src.buffer = noiseBuffer;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = 1600 + Math.random() * 2200;
-    filter.Q.value = 1.6;
-    const gain = ctx.createGain();
-    const popDur = 0.015 + Math.random() * 0.02;
-    gain.gain.setValueAtTime(1, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + popDur);
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(dest);
-    src.start(now, Math.random() * Math.max(0, noiseBuffer.duration - popDur - 0.02), popDur);
-    src.stop(now + popDur + 0.01);
-  });
-
-  // Rumble bed: 3.4s single-shot with built-in fade-in (0.18s) and fade-out (0.8s)
-  const rumbleDur = 3.4;
-  const fadeIn = 0.18;
-  const fadeOut = 0.8;
-  rumbleBedBuffer = await renderGraph(rumbleDur, (ctx, dest, now) => {
-    const src = ctx.createBufferSource();
-    src.buffer = noiseBuffer;
-    src.loop = true; // continuous rumble for full 3.4s buffer
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(260 + Math.random() * 160, now);
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(1, now + fadeIn);
-    gain.gain.setValueAtTime(1, now + rumbleDur - fadeOut);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + rumbleDur);
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(dest);
-    src.start(now);
-    src.stop(now + rumbleDur + 0.02);
-  });
+  explosionBoomBuffers = [boom0, boom1, boom2];
+  explosionCrackBuffer = crackBuf;
+  firecrackerPopBuffer = popBuf;
+  rumbleBedBuffer = rumbleBuf;
 }
 
 function resumeAudio() {
@@ -245,7 +428,6 @@ function playExplosion(xRatio = 0.5, intensity = 1, typeOrPalette = 'chrysanthem
   const baseGain = 0.24 * level;
   const voice = createVoiceOut(pan);
   const voiceOut = voice.node;
-  const allowCrackle = activeExplosions < (mobile ? 2 : 3);
 
   activeExplosions++;
 
@@ -272,25 +454,6 @@ function playExplosion(xRatio = 0.5, intensity = 1, typeOrPalette = 'chrysanthem
   const end = now + boomBuf.duration + 0.02;
   src.start(now);
   src.stop(end);
-
-  // Optional light crackle only on non-mobile when allowCrackle
-  if (!mobile && level >= 0.7 && allowCrackle && firecrackerPopBuffer) {
-    const crackleCount = 2 + Math.floor(Math.random() * 2); // 2-3 crackles
-    for (let i = 0; i < crackleCount; i++) {
-      const delay = 0.25 + Math.random() * 0.8;
-      const crackleSrc = audioCtx.createBufferSource();
-      crackleSrc.buffer = firecrackerPopBuffer;
-      const crackleGain = audioCtx.createGain();
-      const popDur = firecrackerPopBuffer.duration;
-      crackleGain.gain.setValueAtTime(Math.max(baseGain * 0.18, MIN_EV), now + delay);
-      crackleGain.gain.exponentialRampToValueAtTime(MIN_EV, now + delay + popDur);
-      crackleSrc.connect(crackleGain);
-      crackleGain.connect(voiceOut);
-      crackleSrc.start(now + delay);
-      crackleSrc.stop(now + delay + popDur + 0.01);
-      disconnectOnEnded(crackleSrc, [crackleGain]);
-    }
-  }
 
   if (typeOrPalette === 'fanBouquet' && explosionCrackBuffer) {
     // Reuse crack buffer as a short whoosh (pitched down via playbackRate)
@@ -352,8 +515,8 @@ function playFirecrackerRumble(durationSec = 2.8, intensity = 1) {
 
   // Firecracker pop volley (pre-baked pop buffer)
   const popCount = isMobileAudio()
-    ? Math.min(10, Math.max(1, Math.round(durationSec * 3.5)))
-    : Math.min(18, Math.max(1, Math.round(durationSec * 5)));
+    ? Math.min(6, Math.max(1, Math.round(durationSec * 2.5)))
+    : Math.min(10, Math.max(1, Math.round(durationSec * 3.5)));
   for (let i = 0; i < popCount; i++) {
     const delay = Math.random() * durationSec;
     const pan = -0.8 + Math.random() * 1.6;

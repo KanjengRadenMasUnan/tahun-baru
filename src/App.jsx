@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import CityVideoBackground from './components/CityVideoBackground.jsx';
 import FireworksCanvas from './components/FireworksCanvas.jsx';
 import CountdownView from './components/CountdownView.jsx';
+import CountdownBackdrop from './components/CountdownBackdrop.jsx';
 import FinaleTransition from './components/FinaleTransition.jsx';
 import Navbar from './components/Navbar.jsx';
 import CelebrationHero from './components/CelebrationHero.jsx';
@@ -15,6 +16,13 @@ import {
   startFuseSizzle,
   stopFuseSizzle,
 } from './utils/fireworkAudio.js';
+import {
+  isFullscreenSupported,
+  isFullscreenActive,
+  requestAppFullscreen,
+  toggleAppFullscreen,
+  subscribeFullscreenChange,
+} from './utils/fullscreen.js';
 
 function App() {
   const [phase, setPhase] = useState(getInitialPhase);
@@ -25,6 +33,7 @@ function App() {
   const [wishSent, setWishSent] = useState(false);
   const [finaleBurstStarted, setFinaleBurstStarted] = useState(false);
   const [videoPreload, setVideoPreload] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
   const [countdownStage, setCountdownStage] = useState(() =>
     getInitialPhase() === 'countdown' ? getCountdownStage(TARGET_TIMESTAMP - Date.now()) : 'normal'
   );
@@ -36,8 +45,8 @@ function App() {
     const isShort = window.innerHeight < 520;
     const isCoarse = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
     const isMobilePerf = isNarrow || isShort || isCoarse;
-    const mem = navigator.deviceMemory || 8;
-    const cores = navigator.hardwareConcurrency || 4;
+    const mem = typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : 8;
+    const cores = typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : 8;
     let tier = 'high';
     if (isMobilePerf && mem <= 4) tier = 'potato';
     else if (isMobilePerf || mem <= 3 || cores <= 2) tier = 'balanced';
@@ -45,6 +54,52 @@ function App() {
   });
 
   const handleTierChange = useCallback((tier) => setPerfTier(tier), []);
+  const handleVideoFailed = useCallback(() => setVideoFailed(true), []);
+
+  // Fullscreen state
+  const [fullscreenSupported] = useState(() => isFullscreenSupported());
+  const [isFullscreen, setIsFullscreen] = useState(() => isFullscreenActive());
+  const autoFullscreenDoneRef = useRef(false);
+
+  // Subscribe to fullscreen changes
+  useEffect(() => {
+    const unsubscribe = subscribeFullscreenChange(() => {
+      setIsFullscreen(isFullscreenActive());
+    });
+    return unsubscribe;
+  }, []);
+
+  // First-gesture auto-fullscreen on touch devices
+  useEffect(() => {
+    if (!fullscreenSupported) return;
+    const mq = window.matchMedia('(pointer: coarse)');
+    if (!mq.matches) return;
+
+    const handler = (e) => {
+      if (autoFullscreenDoneRef.current) {
+        window.removeEventListener('pointerup', handler);
+        return;
+      }
+      const target = e.target;
+      if (target instanceof Element) {
+        const isInteractive = target.closest('input, textarea, select, [data-fullscreen-toggle]');
+        if (isInteractive) return;
+      }
+      autoFullscreenDoneRef.current = true;
+      window.removeEventListener('pointerup', handler);
+      if (!isFullscreenActive()) {
+        requestAppFullscreen();
+      }
+    };
+
+    window.addEventListener('pointerup', handler, { passive: true });
+    return () => window.removeEventListener('pointerup', handler);
+  }, [fullscreenSupported]);
+
+  const handleToggleFullscreen = useCallback(() => {
+    autoFullscreenDoneRef.current = true;
+    toggleAppFullscreen();
+  }, []);
 
   const phaseRef = useRef(phase);
   const audioEnabledRef = useRef(audioEnabled);
@@ -241,12 +296,24 @@ function App() {
             ? 'fuse'
             : 'ambient';
 
+  const backdropStage =
+    phase === 'countdown'
+      ? countdownStage
+      : phase === 'finale'
+        ? 'finale'
+        : videoFailed
+          ? 'ambient-dim'
+          : 'hidden';
+
   return (
     <>
+      <CountdownBackdrop stage={backdropStage} />
       <CityVideoBackground
         visible={phase === 'celebration'}
         shouldPreload={phase !== 'countdown' || videoPreload}
-        allowVideo={perfTier !== 'potato'}
+        allowVideo={true}
+        onFailed={handleVideoFailed}
+        warmUp={phase === 'finale'}
       />
       <FireworksCanvas
         mode={visualMode}
@@ -258,24 +325,31 @@ function App() {
         onTierChange={handleTierChange}
       />
 
-      {phase === 'countdown' ? (
-        <CountdownView
-          audioEnabled={audioEnabled}
-          onToggleAudio={handleToggleAudio}
-          targetMs={targetMs}
-          onComplete={handleFinaleStart}
-          onTestFiveSeconds={handleTestFiveSeconds}
-          onTestThirtyFiveSeconds={handleTestThirtyFiveSeconds}
-          onNearTarget={handleNearTarget}
-          onSkipToCelebration={handleSkipToCelebration}
-          onStageChange={handleStageChange}
-        />
-      ) : phase === 'finale' ? (
-        <FinaleTransition
-          burstStarted={false}
-          onSkip={handleSkipFinale}
-          showSkip
-        />
+      {(phase === 'countdown' || phase === 'finale') ? (
+        <>
+          <CountdownView
+            audioEnabled={audioEnabled}
+            onToggleAudio={handleToggleAudio}
+            targetMs={targetMs}
+            onComplete={handleFinaleStart}
+            onTestFiveSeconds={handleTestFiveSeconds}
+            onTestThirtyFiveSeconds={handleTestThirtyFiveSeconds}
+            onNearTarget={handleNearTarget}
+            onSkipToCelebration={handleSkipToCelebration}
+            onStageChange={handleStageChange}
+            isExiting={phase === 'finale'}
+            fullscreenSupported={fullscreenSupported}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={handleToggleFullscreen}
+          />
+          {phase === 'finale' && (
+            <FinaleTransition
+              burstStarted={false}
+              onSkip={handleSkipFinale}
+              showSkip
+            />
+          )}
+        </>
       ) : (
         <>
           {finaleBurstStarted && (
@@ -291,6 +365,9 @@ function App() {
             onSalvo={handleSalvo}
             onOpenInfo={handleOpenInfo}
             onHome={handleHome}
+            fullscreenSupported={fullscreenSupported}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={handleToggleFullscreen}
           />
           {wishSent && <div className="wish-toast">Harapan diterbangkan ✨</div>}
           <CelebrationHero
