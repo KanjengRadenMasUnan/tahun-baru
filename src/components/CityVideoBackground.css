@@ -24,7 +24,26 @@
   height: 100%;
   object-fit: cover;
   opacity: 1;
-  transform: none;
+  transform: translateZ(0);
+}
+
+
+.city-video-poster {
+  position: absolute;
+  inset: 0;
+  background-color: #050318;
+  background-image:
+    linear-gradient(rgba(5, 3, 24, 0.38), rgba(5, 3, 24, 0.38)),
+    radial-gradient(
+      ellipse 80% 70% at 50% 62%,
+      rgba(124, 86, 255, 0.26) 0%,
+      rgba(11, 6, 41, 0.12) 46%,
+      rgba(5, 3, 24, 0) 78%
+    ),
+    url('/city-poster.jpg');
+  background-size: cover, cover, cover;
+  background-position: 50% 58%, 50% 58%, 50% 58%;
+  background-repeat: no-repeat;
 }
 
 .city-video-overlay {
@@ -44,7 +63,7 @@
 @media (max-width: 767px), (pointer: coarse) {
   .city-video-bg--visible .city-video-el {
     animation: none;
-    transform: none;
+    transform: translateZ(0);
   }
   .city-video-overlay {
     background: linear-gradient(
@@ -72,6 +91,6 @@
   .city-video-el,
   .city-video-bg--visible .city-video-el {
     animation: none;
-    transform: none;
+    transform: translateZ(0);
   }
 }

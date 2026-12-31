@@ -1,4 +1,4 @@
-/* Navbar component styles */
+
 
 .navbar {
   position: fixed;
@@ -19,14 +19,28 @@
   -webkit-user-select: none;
 }
 
+.navbar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(108px + env(safe-area-inset-top));
+  background: linear-gradient(180deg, rgba(5, 3, 24, 0.72) 0%, rgba(5, 3, 24, 0.28) 55%, rgba(5, 3, 24, 0) 100%);
+  pointer-events: none;
+  z-index: -1;
+}
+
 .navbar-brand {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.25rem;
-  letter-spacing: 0.08em;
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: 0.28em;
   text-transform: uppercase;
   color: #ffffff;
   pointer-events: auto;
+  position: relative;
+  z-index: 50;
 }
 
 .navbar-desktop {
@@ -34,6 +48,8 @@
   align-items: center;
   gap: 28px;
   pointer-events: auto;
+  position: relative;
+  z-index: 50;
 }
 
 .nav-link {
@@ -112,6 +128,8 @@
   align-items: center;
   gap: 12px;
   pointer-events: auto;
+  position: relative;
+  z-index: 50;
 }
 
 .nav-btn--menu {
@@ -132,6 +150,7 @@
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   pointer-events: auto;
+  animation: fade 0.22s ease forwards;
 }
 
 .navbar-drawer-panel {
@@ -142,6 +161,17 @@
   padding: 24px;
   text-align: center;
   pointer-events: auto;
+  animation: panel-enter 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes panel-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .nav-link--drawer {
@@ -159,8 +189,8 @@
     padding-right: max(1rem, env(safe-area-inset-right));
   }
   .navbar-brand {
-    font-size: 1.05rem;
-    letter-spacing: 0.06em;
+    font-size: 0.92rem;
+    letter-spacing: 0.18em;
   }
   .navbar-desktop {
     display: none;
@@ -189,5 +219,11 @@
   .nav-link,
   .nav-btn {
     transition: none;
+  }
+  .navbar-drawer,
+  .navbar-drawer-panel {
+    animation: none;
+    opacity: 1;
+    transform: none;
   }
 }

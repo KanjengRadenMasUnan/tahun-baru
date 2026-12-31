@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import './CountdownBackdrop.css';
 
 const LED_COLORS = ['#a78bfa', '#e83ed6', '#b6d0ff'];
@@ -152,11 +152,35 @@ function HelixSvg({ config, nodes, className }) {
   );
 }
 
+
+
+function usePortraitOrientation() {
+  const [portrait, setPortrait] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(orientation: portrait)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const mq = window.matchMedia('(orientation: portrait)');
+    setPortrait(mq.matches);
+    const onChange = (event) => setPortrait(event.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return portrait;
+}
+
 function CountdownBackdrop({ stage = 'normal' }) {
+  const portrait = usePortraitOrientation();
   return (
     <div className={`countdown-backdrop countdown-backdrop--${stage}`} aria-hidden="true">
-      <HelixSvg config={LANDSCAPE_CONFIG} nodes={LANDSCAPE_NODES} className="backdrop-svg backdrop-svg--landscape" />
-      <HelixSvg config={PORTRAIT_CONFIG} nodes={PORTRAIT_NODES} className="backdrop-svg backdrop-svg--portrait" />
+      {portrait ? (
+        <HelixSvg config={PORTRAIT_CONFIG} nodes={PORTRAIT_NODES} className="backdrop-svg backdrop-svg--portrait" />
+      ) : (
+        <HelixSvg config={LANDSCAPE_CONFIG} nodes={LANDSCAPE_NODES} className="backdrop-svg backdrop-svg--landscape" />
+      )}
     </div>
   );
 }

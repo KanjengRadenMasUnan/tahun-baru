@@ -8,7 +8,7 @@ const DEFAULT_WISHES = [
 ];
 
 const FOCUSABLE_SELECTOR =
-  'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex=__STRING_1__])';
 
 function loadWishes() {
   try {
@@ -26,7 +26,7 @@ function saveWishes(wishes) {
   try {
     localStorage.setItem('ny2027_wishes', JSON.stringify(wishes));
   } catch {
-    // Storage tidak tersedia.
+    
   }
 }
 

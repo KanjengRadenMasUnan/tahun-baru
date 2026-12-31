@@ -27,11 +27,6 @@ function CelebrationHero({ onReplayCountdown, haloRef = null }) {
           <span className="title-line">NEW YEAR!</span>
         </h1>
 
-        <p className="celebration-message">
-          Satu bab baru dimulai di bawah langit penuh cahaya. Semoga tahun 2027 membawa langkah yang
-          ringan, karya yang berdampak, dan kebahagiaan yang utuh.
-        </p>
-
         <div className="celebration-year">
           <svg className="star-flare star-flare--top-left" viewBox="0 0 48 48" aria-hidden="true">
             <defs>
@@ -63,14 +58,19 @@ function CelebrationHero({ onReplayCountdown, haloRef = null }) {
             <defs>
               <radialGradient id="star-flare-glow-3" cx="50%" cy="50%" r="50%">
                 <stop offset="0%" stopColor="#ffffff" stopOpacity="0.75" />
-                <stop offset="35%" stopColor="#d2c4ff" stopOpacity="0.38" />
-                <stop offset="100%" stopColor="#d2c4ff" stopOpacity="0" />
+                <stop offset="35%" stopColor="#ffe6b3" stopOpacity="0.38" />
+                <stop offset="100%" stopColor="#ffe6b3" stopOpacity="0" />
               </radialGradient>
             </defs>
             <circle className="star-flare-glow" cx="24" cy="24" r="34" fill="url(#star-flare-glow-3)" />
             <path d="M24 0 Q25 22 48 24 Q25 26 24 48 Q23 26 0 24 Q23 22 24 0 Z" fill="#ffffff" />
           </svg>
         </div>
+
+        <p className="celebration-message">
+          Satu bab baru dimulai di bawah langit penuh cahaya. Semoga tahun 2027 membawa langkah yang
+          ringan, karya yang berdampak, dan kebahagiaan yang utuh.
+        </p>
       </div>
 
       <div className="celebration-footer">
